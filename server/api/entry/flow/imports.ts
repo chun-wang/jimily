@@ -1,6 +1,8 @@
 import crypto from "crypto";
+import type { Prisma } from "~~/prisma/generated/client";
 import prisma from "~~/server/lib/prisma";
 import {
+  normalizeFlowTypeLabel,
   recalcFundAccountFromFlows,
   resolveImportFlowAccountId,
 } from "~~/server/utils/db";
@@ -35,6 +37,48 @@ function genFlowNoByContent(
   return `imp_${hash}`;
 }
 
+function cleanText(value: unknown, fallback = ""): string {
+  if (value === null || value === undefined) return fallback;
+  const text = String(value).trim();
+  if (
+    !text ||
+    text === "undefined" ||
+    text === "null" ||
+    text === "NaN"
+  ) {
+    return fallback;
+  }
+  return text;
+}
+
+/** 兼容 Date、Excel 序列号、YYYY-MM-DD 等格式；无法识别时返回 null */
+function parseFlowDay(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    const date = new Date(Math.round((value - 25569) * 86400 * 1000));
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  const text = cleanText(value);
+  if (!text) return null;
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** 兼容数字、¥/￥、千分位、元后缀；无法识别时返回 null */
+function parseMoney(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  const cleaned = cleanText(value).replace(/[^\d.-]/g, "");
+  if (!cleaned) return null;
+  const money = Number(cleaned);
+  return Number.isFinite(money) ? money : null;
+}
+
 /**
  * @swagger
  * /api/entry/flow/imports:
@@ -57,53 +101,118 @@ function genFlowNoByContent(
  *           application/json:
  *             schema:
  *               Result:
- *                 d: object 含 count(number) 导入条数、skipped(number) 去重跳过条数
+ *                 d: object 含 count(number) 导入条数、skipped(number) 去重跳过条数、invalidCount(number) 无效条数、invalidRows(Array) 无效行明细
  *       400:
  *         description: 导入失败
+ *         content:
+ *           application/json:
+ *             schema:
+ *               Error: {
+ *                 message: 错误信息
+ *               }
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
+  const body = (await readBody(event).catch(() => ({}))) ?? {};
 
   const mode = String(body.mode ?? "add");
-  const flows: any[] = Array.isArray(body.flows) ? body.flows : [];
+  const flows: unknown[] = Array.isArray(body.flows) ? body.flows : [];
   const userId = await getUserId(event);
 
-  if (mode === "overwrite") {
-    await prisma.flow.deleteMany({ where: { userId } });
+  if (flows.length === 0) {
+    return success({
+      count: 0,
+      skipped: 0,
+      invalidCount: 0,
+      invalidRows: [],
+      total: 0,
+    });
   }
 
-  if (flows.length === 0) {
-    return success({ count: 0, skipped: 0 });
-  }
+  const validRows: Array<{
+    flow: Record<string, unknown>;
+    day: Date;
+    money: number;
+    flowType: "收入" | "支出" | "不计收支";
+    index: number;
+  }> = [];
+  const invalidRows: Array<{ row: number; reason: string }> = [];
+
+  flows.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      invalidRows.push({ row: index + 1, reason: "不是有效的流水对象" });
+      return;
+    }
+
+    const flow = raw as Record<string, unknown>;
+    const day = parseFlowDay(flow.day);
+    if (!day) {
+      invalidRows.push({ row: index + 1, reason: "交易日期无效" });
+      return;
+    }
+
+    const money = parseMoney(flow.money);
+    if (money === null) {
+      invalidRows.push({ row: index + 1, reason: "金额无效" });
+      return;
+    }
+
+    const flowType = normalizeFlowTypeLabel(cleanText(flow.flowType));
+    if (!flowType) {
+      invalidRows.push({ row: index + 1, reason: "收支类型无效" });
+      return;
+    }
+
+    validRows.push({
+      flow,
+      day,
+      money:
+        flowType === "收入" || flowType === "支出"
+          ? Math.abs(money)
+          : money,
+      flowType,
+      index,
+    });
+  });
 
   const accountCache = new Map<string, number>();
-  const resolved: Array<{ flow: (typeof flows)[number]; accountId: number }> =
-    [];
-  for (const flow of flows) {
+  const resolved: Array<{
+    flow: Record<string, unknown>;
+    day: Date;
+    money: number;
+    flowType: "收入" | "支出" | "不计收支";
+    index: number;
+    accountId: number;
+    name: string;
+  }> = [];
+
+  for (const row of validRows) {
     const accountId = await resolveImportFlowAccountId(
       userId,
-      flow as Record<string, unknown>,
+      row.flow,
       accountCache,
     );
-    resolved.push({ flow, accountId });
+    resolved.push({
+      ...row,
+      accountId,
+      name: cleanText(row.flow.name, "未命名"),
+    });
   }
 
-  const withFlowNo = resolved.map(({ flow, accountId }, index) => {
-    const rawNo =
-      flow.flowNo != null && String(flow.flowNo).trim() !== ""
-        ? String(flow.flowNo).trim()
-        : "";
-    const flowNo =
-      rawNo !== ""
-        ? rawNo.slice(0, 50)
-        : genFlowNoByContent(userId, {
-            day: flow.day,
-            money: flow.money,
-            accountId,
-            name: flow.name,
-          });
-    return { flow, flowNo, accountId, index };
-  });
+  const withFlowNo = resolved.map(
+    ({ flow, day, money, flowType, accountId, name }) => {
+      const rawNo = cleanText(flow.flowNo);
+      const flowNo =
+        rawNo !== ""
+          ? rawNo.slice(0, 50)
+          : genFlowNoByContent(userId, {
+              day,
+              money,
+              accountId,
+              name,
+            });
+      return { flow, day, money, flowType, accountId, name, flowNo };
+    },
+  );
 
   const seen = new Set<string>();
   const deduped = withFlowNo.filter(({ flowNo }) => {
@@ -120,56 +229,68 @@ export default defineEventHandler(async (event) => {
       where: { userId, flowNo: { in: flowNos } },
       select: { flowNo: true },
     });
-    existingSet = new Set(existing.map((r) => r.flowNo));
+    existingSet = new Set(existing.map((row) => row.flowNo));
   }
 
   const toInsert = deduped.filter(({ flowNo }) => !existingSet.has(flowNo));
-  const skipped = flows.length - toInsert.length;
+  const skipped = resolved.length - toInsert.length;
 
-  const datas = toInsert.map(({ flow, flowNo, accountId }) => ({
-    userId,
-    flowNo,
-    name: flow.name != null ? String(flow.name) : "",
-    day: new Date(flow.day),
-    description: flow.description != null ? String(flow.description) : null,
-    flowType: flow.flowType != null ? String(flow.flowType) : null,
-    invoice: flow.invoice ? String(flow.invoice) : null,
-    money: Number(flow.money),
-    accountId,
-    industryType:
-      flow.type != null
-        ? String(flow.type)
-        : flow.industryType != null
-          ? String(flow.industryType)
-          : "",
-    attribution: flow.attribution != null ? String(flow.attribution) : null,
-    origin:
-      flow.origin != null && String(flow.origin).trim() !== ""
-        ? String(flow.origin).trim().slice(0, 200)
-        : null,
-  }));
+  if (toInsert.length === 0 && mode === "overwrite") {
+    return error("没有可导入的有效流水，已保留原有数据", {
+      count: 0,
+      skipped,
+      invalidCount: invalidRows.length,
+      invalidRows: invalidRows.slice(0, 50),
+    });
+  }
+
+  const datas = toInsert.map(
+    ({ flow, day, money, flowType, accountId, name, flowNo }) => ({
+      userId,
+      flowNo,
+      name,
+      day,
+      description: cleanText(flow.description) || null,
+      flowType,
+      invoice: cleanText(flow.invoice) || null,
+      money,
+      accountId,
+      industryType:
+        cleanText(flow.industryType) || cleanText(flow.type) || "其他",
+      attribution: cleanText(flow.attribution) || null,
+      origin: cleanText(flow.origin, "导入").slice(0, 200),
+    }),
+  );
 
   let created = { count: 0 };
   if (datas.length > 0) {
-    created = await prisma.flow.createMany({ data: datas });
-
     const accountIds = Array.from(
-      new Set(
-        datas
-          .map((d) => d.accountId)
-          .filter(
-            (id): id is number =>
-              id !== null && id !== undefined && Number.isFinite(id),
-          ),
-      ),
+      new Set(datas.map((row) => row.accountId).filter(Boolean)),
     );
-    for (const aid of accountIds) {
-      await recalcFundAccountFromFlows(aid);
-    }
+
+    created = await prisma.$transaction(
+      async (tx) => {
+        if (mode === "overwrite") {
+          await tx.flow.deleteMany({ where: { userId } });
+        }
+        const result = await tx.flow.createMany({ data: datas });
+        for (const accountId of accountIds) {
+          await recalcFundAccountFromFlows(
+            accountId,
+            tx as unknown as Prisma.TransactionClient,
+          );
+        }
+        return result;
+      },
+      { timeout: 60_000 },
+    );
   }
 
   return success({
     count: created.count,
     skipped,
+    invalidCount: invalidRows.length,
+    invalidRows: invalidRows.slice(0, 50),
+    total: flows.length,
   });
 });

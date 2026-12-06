@@ -50,9 +50,9 @@
     <FlowsImportDrawer
       :show="importDrawer"
       @close="importDrawer = false"
-      @import-alipay="openCsvImport('alipay')"
-      @import-wechat="openCsvImport('wxpay')"
-      @import-jd="openCsvImport('jdFinance')"
+      @import-alipay="openCsvImport('alipay', () => (importDrawer = false))"
+      @import-wechat="openCsvImport('wxpay', () => (importDrawer = false))"
+      @import-jd="openCsvImport('jdFinance', () => (importDrawer = false))"
       @custom-import="showFlowCustomImport"
       @import-json="openJsonImport"
       @export-json="exportJson"
@@ -293,23 +293,11 @@ import {
   showAutoDeduplicationFlowsDialog,
   showFlowEditDialog,
   showFlowEditInvoiceDialog,
-  showFlowExcelImportDialog,
   showFlowJsonImportDialog,
 } from "~/utils/flag";
 import CsvFlowTable from "@/components/datas/CsvFlowTable.vue";
 import FlowCustomImportDialog from "@/components/dialog/FlowCustomImport.vue";
 import FlowJsonImportDialog from "@/components/dialog/FlowJsonImportDialog.vue";
-import * as XLSX from "xlsx";
-import {
-  alipayConvert,
-  ALIPAY_TITLE_ROW_FALLBACK,
-  JDFINANCE_TITLE_ROW_FALLBACK,
-  jdFinanceConvert,
-  resolveTitleRowIndex,
-  WXPAY_TITLE_ROW_FALLBACK,
-  wxpayConvert,
-  templateConvert,
-} from "@/utils/flowConvert";
 
 definePageMeta({
   layout: "public",
@@ -336,14 +324,19 @@ const selectedFlow = ref<Flow | any>({});
 const dialogFormTitle = ref("新增流水");
 const formTitle = ["新增流水", "修改流水"];
 
-// CSV导入相关
-const csvFileInput = ref();
-const csvFile = ref();
-const csvFlows = ref<Flow[] | any>([]);
-const csvHeaders = ref<Record<string, number>>({});
-const csvDatas = ref<Record<number, any>[]>([]);
-const fileType = ref("none");
-const titleRowIndex = ref(0);
+// CSV 导入：统一由 useCsvFlowImport 处理解析、校验与预览
+const {
+  csvFileInput,
+  csvFlows,
+  csvHeaders,
+  csvDatas,
+  fileType,
+  showFlowExcelImportDialog,
+  openCsvImport,
+  readCsvInfo,
+  importSuccess,
+  closeCsvTableDialog,
+} = useCsvFlowImport({ onImportSuccess: () => doQuery() });
 
 const flowQuery = ref<any>({
   pageNum: 1,
@@ -662,265 +655,11 @@ const confirmBatchChange = () => {
   });
 };
 
-// CSV导入方法
-const openCsvImport = (type: string) => {
-  if (!csvFileInput.value) {
-    return;
-  }
-  if ("value" in csvFileInput.value) {
-    (csvFileInput.value as HTMLInputElement).value = "";
-  }
-  fileType.value = type;
-  if (fileType.value === "alipay") {
-    titleRowIndex.value = ALIPAY_TITLE_ROW_FALLBACK;
-  } else if (fileType.value === "wxpay") {
-    titleRowIndex.value = WXPAY_TITLE_ROW_FALLBACK;
-  } else if (fileType.value === "jdFinance") {
-    titleRowIndex.value = JDFINANCE_TITLE_ROW_FALLBACK;
-  }
-  importDrawer.value = false;
-  csvFileInput.value.click();
-};
-
-const readCsvInfo = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const file = target?.files?.[0];
-  csvFile.value = file;
-
-  if (!file) {
-    csvFlows.value = [];
-    return;
-  }
-
-  // 创建FileReader对象
-  const reader = new FileReader();
-
-  // 设置文件读取完成后的回调函数
-  reader.onload = (event) => {
-    try {
-      // 文件数据ArrayBuffer
-      const buffer = event.target?.result;
-      // 待保存excel实体
-      let workbook: XLSX.WorkBook;
-
-      /**************************************/
-      // 不同编码格式读取
-      /**************************************/
-      if (fileType.value === "alipay") {
-        // 阿里csv账单为GB2312编码，需要特殊处理
-        // @ts-ignore
-        const context = new TextDecoder("gb2312").decode(buffer);
-        workbook = XLSX.read(context, { type: "string", codepage: 936 });
-      } else {
-        workbook = XLSX.read(buffer, { raw: true });
-      }
-      // 至此，初步说明文件没有什么问题，清理一下历史数据，准备解析组装新数据
-      removeFile();
-
-      /**************************************/
-      // 将 xlsx 数据结构转换为 node-xlsx 数据结构，便于页面回显
-      // sheets是sheet的数组，每个sheet有两个属性: name - sheet名称 data - sheet数据
-      /**************************************/
-      const sheets = workbook.SheetNames.map((sheetName) => {
-        const xlsxSheet = workbook.Sheets[sheetName] ?? {};
-        const sheetData = XLSX.utils.sheet_to_json<any[]>(
-          xlsxSheet as XLSX.WorkSheet,
-          {
-            header: 1, // 表头行数
-            defval: "",
-            dateNF: "yyyy-mm-dd", // 日期格式
-          },
-        );
-        return {
-          sheetName,
-          sheetData,
-        };
-      });
-
-      // 数据集合--csv默认只有一个sheet，所以只需要取第一个sheet
-      const sheetData: any[] = sheets[0]?.sheetData ?? [];
-      if (fileType.value === "alipay") {
-        titleRowIndex.value = resolveTitleRowIndex(
-          sheetData,
-          "交易时间",
-          ALIPAY_TITLE_ROW_FALLBACK,
-        );
-      } else if (fileType.value === "wxpay") {
-        titleRowIndex.value = resolveTitleRowIndex(
-          sheetData,
-          "交易时间",
-          WXPAY_TITLE_ROW_FALLBACK,
-        );
-      } else if (fileType.value === "jdFinance") {
-        titleRowIndex.value = resolveTitleRowIndex(
-          sheetData,
-          "交易时间",
-          JDFINANCE_TITLE_ROW_FALLBACK,
-        );
-      }
-      const firstSheetName = workbook.SheetNames[0];
-      const rawSheet =
-        firstSheetName != null
-          ? (workbook.Sheets[firstSheetName] as XLSX.WorkSheet | undefined)
-          : undefined;
-
-      /** 0-based 列索引转 Excel 列字母，用于从原始 sheet 取单元格 */
-      const colToLetter = (col: number): string => {
-        let s = "";
-        for (let c = col + 1; c > 0; c = Math.floor((c - 1) / 26)) {
-          s = String.fromCharCode(65 + ((c - 1) % 26)) + s;
-        }
-        return s;
-      };
-
-      const normalizeOrderNo = (v: unknown): string => {
-        if (v == null || v === "") return "";
-        if (typeof v === "number") {
-          // 超过安全整数时数值已失真，不再继续转字符串参与去重
-          if (
-            !Number.isFinite(v) ||
-            !Number.isInteger(v) ||
-            !Number.isSafeInteger(v)
-          ) {
-            return "";
-          }
-          return String(v).trim();
-        }
-        return String(v).trim();
-      };
-
-      /**************************************/
-      // 表头数据
-      /**************************************/
-      // 表头索引集合，key-表头值，value-表头索引（表头值先 trim，避免键不一致）
-      const headerData = sheetData[titleRowIndex.value] ?? [];
-      for (let i = 0; i < headerData.length; i++) {
-        const h = headerData[i] != null ? String(headerData[i]).trim() : "";
-        if (h === "") continue;
-        csvHeaders.value[h] = i;
-      }
-      // 删除表头及以上行数据，只保留流水数据
-      sheetData.splice(0, titleRowIndex.value + 1);
-
-      /**************************************/
-      // 数据主体（table-body）回显
-      /**************************************/
-      const timeIndex = csvHeaders.value["交易时间"];
-      const orderNoKey =
-        fileType.value === "wxpay"
-          ? "交易单号"
-          : fileType.value === "alipay" || fileType.value === "jdFinance"
-            ? "交易订单号"
-            : null;
-      const orderNoCol =
-        orderNoKey != null ? csvHeaders.value[orderNoKey] : undefined;
-
-      sheetData.forEach((row, rowIndex) => {
-        if (orderNoCol !== undefined) {
-          let orderNoVal = "";
-          if (rawSheet) {
-            const excelRow = titleRowIndex.value + 2 + rowIndex;
-            const cellRef = colToLetter(orderNoCol) + excelRow;
-            const cell = rawSheet[cellRef] as
-              | { t?: string; v?: unknown; w?: unknown }
-              | undefined;
-            // 优先读单元格格式化文本 w，可保留 CSV 原始订单号（包含超长数字）
-            orderNoVal = normalizeOrderNo(cell?.w);
-            if (orderNoVal === "") {
-              orderNoVal = normalizeOrderNo(cell?.v);
-            }
-          }
-          if (orderNoVal === "") {
-            orderNoVal = normalizeOrderNo(row[orderNoCol]);
-          }
-          row[orderNoCol] = orderNoVal;
-        }
-        // 部分数据字段格式化，并回显
-        for (let i = 0; i < row.length; i++) {
-          let cellValue = row[i];
-          // 日期字段特殊处理，将日期数字转换为 JavaScript 日期对象
-          // 目前京东/支付宝/微信可以统一处理
-          if (i === timeIndex) {
-            if (typeof cellValue === "number" && cellValue > 0) {
-              // Excel 中日期从1899年12月30日开始
-              const excelStartDate = new Date(1899, 11, 30);
-              const resultDate = new Date(excelStartDate);
-              resultDate.setDate(resultDate.getDate() + cellValue);
-              // 添加时区偏移（假设是+8小时）
-              resultDate.setHours(resultDate.getHours() + 8);
-              // 简单的日期转字符串
-              cellValue = resultDate.toISOString().split("T")[0];
-              // 将格式化后的字符串重新赋值会sheetData，后续存储需要使用格式化后的的数据
-              row[i] = cellValue;
-            } else {
-              // 每年1月1日解析后不是数字，因此不需要特殊处理，直接当作日期处理即可
-              // 已知只有支付宝1月1日会报错。其他的还不知道
-              const resultDate = new Date(cellValue);
-              // 添加时区偏移（假设是+8小时）
-              resultDate.setHours(resultDate.getHours() + 8);
-              cellValue = resultDate.toISOString().split("T")[0];
-              // 将格式化后的字符串重新赋值会sheetData，后续存储需要使用格式化后的的数据
-              row[i] = cellValue;
-            }
-          }
-        }
-        // 一行数据作为一个记录，csvDatas中每一个记录代表一个流水
-        csvDatas.value.push(row);
-
-        /**************************************/
-        // 解析数据到实体集合
-        /**************************************/
-        let flow;
-        if (fileType.value === "alipay") {
-          flow = alipayConvert(row, csvHeaders.value, fileType.value);
-        } else if (fileType.value === "wxpay") {
-          flow = wxpayConvert(row, csvHeaders.value, fileType.value);
-        } else if (fileType.value === "jdFinance") {
-          flow = jdFinanceConvert(row, csvHeaders.value, fileType.value);
-        } else {
-          // 其他数据，暂不处理
-          flow = templateConvert(row, csvHeaders.value);
-        }
-        csvFlows.value.push(flow);
-      });
-      Alert.warning("数据解析完成，请预览并点击【确定导入】保存数据");
-      showFlowExcelImportDialog.value = true;
-    } catch (error) {
-      console.error(error);
-      Alert.error("数据解析出错了，请确认文件是否存在问题");
-    }
-  };
-
-  // 读取文件的内容为文本
-  reader.readAsArrayBuffer(file);
-};
-
-const importSuccess = () => {
-  closeCsvTableDialog();
-  doQuery();
-};
-
-const removeFile = () => {
-  csvFlows.value = [];
-  csvHeaders.value = {};
-  csvDatas.value = [];
-  csvFile.value = undefined; // 清楚选中的文件
-  if (csvFileInput.value && "value" in csvFileInput.value) {
-    (csvFileInput.value as HTMLInputElement).value = "";
-  }
-  return true;
-};
-
 const closeCustomImport = () => {
   showFlowCustomImportDialog.value = false;
 };
 
 // CSV导入对话框
-const closeCsvTableDialog = () => {
-  showFlowExcelImportDialog.value = false;
-  removeFile();
-};
-
 const showFlowCustomImport = () => {
   showFlowCustomImportDialog.value = true;
   importDrawer.value = false;
@@ -971,13 +710,7 @@ const downloadCsvTemplate = () => {
 };
 
 const importCsvTemplate = () => {
-  if (!csvFileInput.value) {
-    return;
-  }
-  fileType.value = "template";
-  titleRowIndex.value = 0;
-  importDrawer.value = false;
-  csvFileInput.value.click();
+  openCsvImport("template", () => (importDrawer.value = false));
 };
 
 // 编辑单个流水

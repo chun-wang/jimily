@@ -276,6 +276,19 @@ function submitUpload() {
     return;
   }
 
+  const invalidFlows = flows.value.filter(
+    (flow) =>
+      !flow.day ||
+      !Number.isFinite(Number(flow.money)) ||
+      !["收入", "支出", "不计收支"].includes(String(flow.flowType ?? "")),
+  );
+  if (invalidFlows.length > 0) {
+    Alert.error(
+      `有 ${invalidFlows.length} 条数据缺少交易日期、金额或收支类型，请重新解析文件`,
+    );
+    return;
+  }
+
   const toSend = flows.value.map((f) => ({ ...f }));
   if (attribution.value.trim()) {
     toSend.forEach((flow) => {
@@ -302,24 +315,38 @@ function submitUpload() {
       flows: toSend,
     })
     .then((res: any) => {
-      if (res && typeof res.count === "number") {
-        const msg =
-          res.skipped > 0
-            ? `导入成功，共导入 ${res.count} 条流水，已跳过 ${res.skipped} 条重复`
-            : `导入成功，共导入 ${res.count} 条流水`;
-        Alert.success(msg);
+      const invalidCount = Number(res?.invalidCount ?? 0);
+      const skipped = Number(res?.skipped ?? 0);
+
+      if (res && typeof res.count === "number" && res.count > 0) {
+        const parts = [`导入成功，共导入 ${res.count} 条流水`];
+        if (skipped > 0) parts.push(`重复跳过 ${skipped} 条`);
+        if (invalidCount > 0) parts.push(`无效忽略 ${invalidCount} 条`);
+        Alert[invalidCount > 0 ? "warning" : "success"](parts.join("，"));
         props.successCallback();
         showFlowExcelImportDialog.value = false;
-      } else if (res && res.count === 0 && res.skipped > 0) {
-        Alert.warning(`未新增流水，共跳过 ${res.skipped} 条重复`);
-        props.successCallback();
-        showFlowExcelImportDialog.value = false;
-      } else {
-        Alert.error("导入失败，请重试");
+        return;
       }
-    })
-    .catch(() => {
+
+      if (invalidCount > 0) {
+        Alert.error(
+          `没有可导入的有效流水，已忽略 ${invalidCount} 条无效数据，请检查文件后重试`,
+        );
+        return;
+      }
+
+      if (skipped > 0) {
+        Alert.warning(`未新增流水，共跳过 ${skipped} 条重复`);
+        props.successCallback();
+        showFlowExcelImportDialog.value = false;
+        return;
+      }
+
       Alert.error("导入失败，请重试");
+    })
+    .catch((err) => {
+      // doApi 已对业务错误弹出提示，这里只记录网络/未知异常，避免重复弹窗
+      console.error(err);
     })
     .finally(() => {
       uploading.value = false;
