@@ -398,6 +398,7 @@ Nitro 插件在首个请求前执行一次（Promise 去重）：
    - 后端 `/api/entry/flow/imports` 逐行校验并归一化：日期支持 `Date`/Excel 序列号/字符串，金额支持千分位与货币后缀，收支类型用 `normalizeFlowTypeLabel`；无效行跳过并在响应返回 `invalidCount` / `invalidRows`。
    - `overwrite` 的「清空 + 写入 + 账户重算」放入同一个 Prisma 事务，且没有有效行时拒绝清空，避免坏文件先删数据。
    - 流水页原先复制了一套 CSV 解析逻辑，现已统一改用 `useCsvFlowImport`，与日历页、Jimi 页共用同一实现。
+   - 类型映射补充名称/备注匹配：`resolveIndustryType` 先按名称、再按备注做包含匹配（同字段取最长 `source`），未命中再按 `industryType` 精确匹配；`useCsvFlowImport` 导入前会加载 `TypeRelation`；`POST /api/entry/flow/type/remap` 按同一规则重算历史流水。
 
 ## 8. 认证、安全与数据隔离现状
 

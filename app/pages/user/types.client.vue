@@ -127,7 +127,7 @@
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               ></path>
             </svg>
-            历史数据映射
+            历史数据重算
           </button>
         </div>
 
@@ -348,9 +348,7 @@ definePageMeta({
 });
 
 import type { Typer } from "~/utils/model";
-import { typeConvert } from "~/utils/flowConvert";
 import { showSetConvertDialog } from "~/utils/flag";
-import { typeRelationStore } from "~/utils/store";
 
 // 加载蒙版显示控制器
 const searchPanelVisible = ref(false);
@@ -450,46 +448,40 @@ watch(typeQueryRef.value, () => {
   });
 });
 
-const hisFlowTypeConvert = async () => {
-  let doConvert: string = "";
-  let hasConversion = false; // Track if any conversion has occurred
-  console.log(types.value);
-  console.log(typeRelationStore.value);
-  for (let i = 0; i < types.value.length; i++) {
-    let t = types.value[i];
-    if (t && t.type === "支出类型/收入类型") {
-      t.oldValue = t.value;
-      console.log(t.value);
-      const newValue = typeConvert(t.value);
-      console.log(newValue);
-      if (t.value !== newValue) {
-        // Only proceed if the value has changed
-        t.value = newValue;
-        doConvert += `【${t.oldValue}】-->【${t.value}】`;
-        const res = await doApi.post<any>("api/entry/flow/type/update", {
-          ...t,
+const hisFlowTypeConvert = () => {
+  Confirm.open({
+    title: "历史数据重算",
+    content:
+      "将按当前类型映射重新计算所有历史流水：优先匹配流水名称/备注，未命中再按交易分类精确匹配。确定继续？",
+    confirmText: "开始重算",
+    cancelText: "取消",
+    confirm: () => {
+      doApi
+        .post<{ scanned: number; updated: number }>(
+          "api/entry/flow/type/remap",
+          {},
+        )
+        .then((res) => {
+          if (res?.updated > 0) {
+            Alert.success(
+              `重算完成：检查 ${res.scanned} 条，更新 ${res.updated} 条`,
+            );
+          } else {
+            Alert.info(
+              `重算完成：检查 ${res?.scanned ?? 0} 条，没有需要更新的流水`,
+            );
+          }
+          doQuery();
+        })
+        .catch((err) => {
+          Alert.error("历史数据重算失败");
+          console.error(err);
         });
-
-        if (res && res.count > 0) {
-          doConvert += " success\n";
-        } else {
-          doConvert += " fail\n";
-        }
-        hasConversion = true; // Mark that a conversion has occurred
-      }
-    }
-  }
-  if (!hasConversion) {
-    Alert.info("没有类型需要转换");
-  } else {
-    Confirm.open({
-      title: "转换结果如下",
-      content: doConvert,
-      confirmText: "确定",
-      confirm: () => {},
-    });
-  }
-  doQuery();
+    },
+    cancel: () => {
+      Alert.info("已取消历史数据重算");
+    },
+  });
 };
 
 const showConfig = () => {

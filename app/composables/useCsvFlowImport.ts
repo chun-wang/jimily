@@ -1,5 +1,7 @@
 import type { Flow } from "~/utils/table";
 import { Alert } from "~/utils/alert";
+import { getTypeRelation } from "~/utils/apis";
+import { typeRelationStore } from "~/utils/store";
 import * as XLSX from "xlsx";
 import {
   alipayConvert,
@@ -90,6 +92,28 @@ export function useCsvFlowImport(options?: { onImportSuccess?: () => void }) {
   const fileType = ref("none");
   const titleRowIndex = ref(0);
   const showFlowExcelImportDialog = ref(false);
+  let typeRelationsPromise: Promise<void> | null = null;
+
+  /**
+   * 类型映射只在打开配置弹窗时才会加载；这里保证直接导入 CSV 时也能按映射转换。
+   * 加载失败不阻塞导入，退化为不转换。
+   */
+  const ensureTypeRelations = async () => {
+    if (typeRelationStore.value.length > 0) return;
+    if (!typeRelationsPromise) {
+      typeRelationsPromise = getTypeRelation()
+        .then((relations) => {
+          typeRelationStore.value = Array.isArray(relations) ? relations : [];
+        })
+        .catch((err) => {
+          console.error("加载类型映射失败:", err);
+        })
+        .finally(() => {
+          typeRelationsPromise = null;
+        });
+    }
+    await typeRelationsPromise;
+  };
 
   const removeFile = () => {
     csvFlows.value = [];
@@ -115,13 +139,15 @@ export function useCsvFlowImport(options?: { onImportSuccess?: () => void }) {
     nextTick(() => csvFileInput.value?.click());
   };
 
-  const readCsvInfo = (event: Event) => {
+  const readCsvInfo = async (event: Event) => {
     const target = event.target as HTMLInputElement;
     const file = target?.files?.[0];
     if (!file) {
       csvFlows.value = [];
       return;
     }
+
+    await ensureTypeRelations();
 
     const currentType = fileType.value;
     const reader = new FileReader();

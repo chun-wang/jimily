@@ -127,6 +127,153 @@ function joinText(...parts: Array<string | null | undefined>): string {
     .join("-");
 }
 
+export interface TypeRelationLike {
+  source?: string | null;
+  target?: string | null;
+}
+
+export interface TypeResolveInput {
+  industryType?: string | null;
+  name?: string | null;
+  description?: string | null;
+}
+
+export interface TypeResolveResult {
+  industryType: string;
+  matchedBy: "name" | "description" | "type" | "none";
+  matchedSource?: string;
+}
+
+interface TypeMatcher {
+  /** 归一化后的 source，用于 includes 匹配 */
+  source: string;
+  /** 原始 source，返回给调用方展示 */
+  sourceLabel: string;
+  target: string;
+  order: number;
+}
+
+interface TypeRelationIndex {
+  matchers: TypeMatcher[];
+  exact: Map<string, { target: string; sourceLabel: string }>;
+}
+
+/** 映射列表通常在一次导入中保持不变，按数组引用缓存归一化结果 */
+const typeRelationIndexCache = new WeakMap<object, TypeRelationIndex>();
+
+function normalizeTypeText(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+function buildTypeRelationIndex(
+  relations: readonly TypeRelationLike[],
+): TypeRelationIndex {
+  const matchers: TypeMatcher[] = [];
+  const exact = new Map<string, { target: string; sourceLabel: string }>();
+
+  relations.forEach((relation, order) => {
+    const sourceLabel = String(relation?.source ?? "").trim();
+    const target = String(relation?.target ?? "").trim();
+    const source = normalizeTypeText(sourceLabel);
+    if (!source || !target) return;
+
+    if (!exact.has(source)) {
+      exact.set(source, { target, sourceLabel });
+    }
+    matchers.push({ source, sourceLabel, target, order });
+  });
+
+  // 同一字段内优先匹配更长的 source，避免“美团”抢先命中“美团外卖”
+  matchers.sort(
+    (a, b) => b.source.length - a.source.length || a.order - b.order,
+  );
+
+  return { matchers, exact };
+}
+
+function getTypeRelationIndex(
+  relations: readonly TypeRelationLike[],
+): TypeRelationIndex {
+  const cacheKey = relations as unknown as object;
+  let index = typeRelationIndexCache.get(cacheKey);
+  if (!index) {
+    index = buildTypeRelationIndex(relations);
+    typeRelationIndexCache.set(cacheKey, index);
+  }
+  return index;
+}
+
+function findTextMatcher(
+  text: string,
+  matchers: TypeMatcher[],
+): TypeMatcher | null {
+  if (!text) return null;
+  for (const matcher of matchers) {
+    if (text.includes(matcher.source)) return matcher;
+  }
+  return null;
+}
+
+/**
+ * 类型解析：名称/备注优先，交易分类精确匹配兜底。
+ * - 名称命中优先于备注；
+ * - 同一字段取最长 source；
+ * - 都没有命中时保留原 industryType。
+ */
+export function resolveIndustryType(
+  input: TypeResolveInput,
+  relations: readonly TypeRelationLike[] = typeRelationStore.value,
+): TypeResolveResult {
+  const rawIndustryType = String(input.industryType ?? "").trim();
+  const industryType =
+    rawIndustryType === "undefined" ||
+    rawIndustryType === "null" ||
+    rawIndustryType === "NaN"
+      ? ""
+      : rawIndustryType;
+
+  const index = getTypeRelationIndex(relations);
+
+  const nameMatch = findTextMatcher(
+    normalizeTypeText(input.name),
+    index.matchers,
+  );
+  if (nameMatch) {
+    return {
+      industryType: nameMatch.target,
+      matchedBy: "name",
+      matchedSource: nameMatch.sourceLabel,
+    };
+  }
+
+  const descriptionMatch = findTextMatcher(
+    normalizeTypeText(input.description),
+    index.matchers,
+  );
+  if (descriptionMatch) {
+    return {
+      industryType: descriptionMatch.target,
+      matchedBy: "description",
+      matchedSource: descriptionMatch.sourceLabel,
+    };
+  }
+
+  const exact = index.exact.get(normalizeTypeText(industryType));
+  if (exact) {
+    return {
+      industryType: exact.target,
+      matchedBy: "type",
+      matchedSource: exact.sourceLabel,
+    };
+  }
+
+  return { industryType, matchedBy: "none" };
+}
+
 /** 读取金额单元格；支持数字、¥/￥、千分位、元后缀与负数 */
 function numberValue(
   row: any[],
@@ -161,15 +308,23 @@ export function templateConvert(
   row: any[],
   indexMap: IndexMap,
 ): Flow {
+  const name = textValue(row, indexMap, "交易对方");
+  const description = textValue(row, indexMap, "备注");
+  const industryType = resolveIndustryType({
+    industryType: textValue(row, indexMap, "交易分类"),
+    name,
+    description,
+  }).industryType;
+
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType: textValue(row, indexMap, "交易分类"),
+    industryType,
     channelHint: firstText(row, indexMap, ["支付/付款方式", "收/付款方式"]),
     money: numberValue(row, indexMap, MONEY_KEYS),
     attribution: textValue(row, indexMap, "流水归属"),
-    name: textValue(row, indexMap, "交易对方"),
-    description: textValue(row, indexMap, "备注"),
+    name,
+    description,
   };
 }
 
@@ -212,18 +367,26 @@ export function alipayConvert(
     rawOrderNo,
     channel ? FLOWNO_MAX_LEN - FLOWNO_PREFIX_LEN : FLOWNO_MAX_LEN,
   );
+  const name = firstText(row, indexMap, NAME_KEYS);
+  const description = joinText(
+    textValue(row, indexMap, "商品说明"),
+    textValue(row, indexMap, "收/付款方式"),
+    textValue(row, indexMap, "备注"),
+  );
+  const industryType = resolveIndustryType({
+    industryType: firstText(row, indexMap, CATEGORY_KEYS),
+    name,
+    description,
+  }).industryType;
+
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType: typeConvert(firstText(row, indexMap, CATEGORY_KEYS)),
+    industryType,
     channelHint: "支付宝",
     money: numberValue(row, indexMap, MONEY_KEYS),
-    name: firstText(row, indexMap, NAME_KEYS),
-    description: joinText(
-      textValue(row, indexMap, "商品说明"),
-      textValue(row, indexMap, "收/付款方式"),
-      textValue(row, indexMap, "备注"),
-    ),
+    name,
+    description,
     ...(flowNoStr !== ""
       ? { flowNo: flowNoWithChannel(flowNoStr, channel) }
       : {}),
@@ -231,10 +394,9 @@ export function alipayConvert(
 }
 
 export function typeConvert(type: unknown): string {
-  const source = type === null || type === undefined ? "" : String(type).trim();
-  if (!source || source === "undefined" || source === "null") return "";
-  const matched = typeRelationStore.value.find((t) => t.source === source);
-  return matched?.target || source;
+  return resolveIndustryType({
+    industryType: type === null || type === undefined ? "" : String(type),
+  }).industryType;
 }
 
 /**
@@ -252,19 +414,26 @@ export function wxpayConvert(
     rawOrderNo,
     channel ? FLOWNO_MAX_LEN - FLOWNO_PREFIX_LEN : FLOWNO_MAX_LEN,
   );
+  const name = firstText(row, indexMap, NAME_KEYS);
+  const description = joinText(
+    textValue(row, indexMap, "交易对方"),
+    textValue(row, indexMap, "支付方式"),
+    textValue(row, indexMap, "备注"),
+  );
+  const industryType = resolveIndustryType({
+    industryType: firstText(row, indexMap, CATEGORY_KEYS),
+    name,
+    description,
+  }).industryType;
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType,
-    industryType: typeConvert(firstText(row, indexMap, CATEGORY_KEYS)),
+    industryType,
     channelHint: "微信",
     money: numberValue(row, indexMap, MONEY_KEYS),
-    name: firstText(row, indexMap, NAME_KEYS),
-    description: joinText(
-      textValue(row, indexMap, "交易对方"),
-      textValue(row, indexMap, "支付方式"),
-      textValue(row, indexMap, "备注"),
-    ),
+    name,
+    description,
     ...(flowNoStr !== ""
       ? { flowNo: flowNoWithChannel(flowNoStr, channel) }
       : {}),
@@ -284,19 +453,26 @@ export function jdFinanceConvert(
     rawOrderNo,
     channel ? FLOWNO_MAX_LEN - FLOWNO_PREFIX_LEN : FLOWNO_MAX_LEN,
   );
+  const name = firstText(row, indexMap, NAME_KEYS);
+  const description = joinText(
+    textValue(row, indexMap, "商户名称"),
+    textValue(row, indexMap, "收/付款方式"),
+    textValue(row, indexMap, "备注"),
+  );
+  const industryType = resolveIndustryType({
+    industryType: firstText(row, indexMap, CATEGORY_KEYS),
+    name,
+    description,
+  }).industryType;
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType: typeConvert(firstText(row, indexMap, CATEGORY_KEYS)),
+    industryType,
     channelHint: "京东金融",
     money: numberValue(row, indexMap, MONEY_KEYS),
-    name: firstText(row, indexMap, NAME_KEYS),
-    description: joinText(
-      textValue(row, indexMap, "商户名称"),
-      textValue(row, indexMap, "收/付款方式"),
-      textValue(row, indexMap, "备注"),
-    ),
+    name,
+    description,
     ...(flowNoStr !== ""
       ? { flowNo: flowNoWithChannel(flowNoStr, channel) }
       : {}),
