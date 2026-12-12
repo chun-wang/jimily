@@ -1,10 +1,11 @@
-import prisma from "~~/server/lib/prisma";
+import { getIndustryTypeNames } from "~~/server/utils/db";
 
 /**
  * @swagger
  * /api/entry/flow/type/getIndustryType:
  *   post:
- *     summary: 获取行业类型列表
+ *     summary: 获取类型下拉列表
+ *     description: 从类型主表读取；传入 flowType 时同时返回通用类型。
  *     tags: ["流水分类"]
  *     security:
  *       - Authorization: []
@@ -21,35 +22,11 @@ import prisma from "~~/server/lib/prisma";
  *           application/json:
  *             schema:
  *               Result:
- *                 d: [] # {industryType: 行业类型名称}
+ *                 d: [] # {industryType: 类型名称}
  */
 export default defineEventHandler(async (event) => {
   const userId = await getUserId(event);
-  const body = await readBody(event);
-  const flowType = body.flowType;
-  const where: any = { userId };
-
-  if (flowType) {
-    where.flowType = {
-      equals: flowType,
-    };
-  }
-
-  const flows = await prisma.flow.findMany({
-    distinct: ["industryType"],
-    select: {
-      industryType: true,
-    },
-    orderBy: [
-      {
-        flowType: "asc",
-      },
-      {
-        industryType: "asc",
-      },
-    ],
-    where, // 使用条件查询
-  });
-
-  return success(flows);
+  const body = (await readBody(event).catch(() => ({}))) ?? {};
+  const names = await getIndustryTypeNames(userId, body.flowType);
+  return success(names.map((industryType) => ({ industryType })));
 });

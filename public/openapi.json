@@ -2677,6 +2677,41 @@
         }
       }
     },
+    "/api/entry/flow/type/add": {
+      "post": {
+        "summary": "新增类型",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenericJsonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新增成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entry/flow/type/ai-setting": {
       "get": {
         "summary": "获取当前用户的 AI 类别识别设置",
@@ -2735,6 +2770,42 @@
         }
       }
     },
+    "/api/entry/flow/type/delete": {
+      "post": {
+        "summary": "删除类型",
+        "description": "系统预置类型不允许删除；类型仍被流水使用时需传 reassignToTypeId 迁移。",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenericJsonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "删除成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entry/flow/type/getAll": {
       "post": {
         "summary": "获取所有流水类型",
@@ -2772,7 +2843,8 @@
     },
     "/api/entry/flow/type/getIndustryType": {
       "post": {
-        "summary": "获取行业类型列表",
+        "summary": "获取类型下拉列表",
+        "description": "从类型主表读取；传入 flowType 时同时返回通用类型。",
         "tags": [
           "流水分类"
         ],
@@ -2805,10 +2877,35 @@
         }
       }
     },
+    "/api/entry/flow/type/list": {
+      "post": {
+        "summary": "获取全量类型及关联规则",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "类型列表获取成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entry/flow/type/remap": {
       "post": {
-        "summary": "按当前类型映射重算历史流水分类",
-        "description": "对每条流水依次按「名称/备注匹配映射 → AI 识别 → industryType 精确匹配」降级；\n名称/备注未命中且开启 AI 类别识别时逐条调用模型，AI 未返回有效类型时再用原始分类匹配；仍未命中才保留原分类。只更新当前用户的数据。\n",
+        "summary": "按当前类型规则重算历史流水分类",
+        "description": "对每条流水依次按「名称/备注匹配 → AI 识别 → CSV 原始分类精确匹配」降级；\n名称/备注未命中且开启 AI 类别识别时逐条调用模型，AI 未返回有效类型时再用原始分类匹配；\n仍未命中的原始分类会自动补入类型表。只更新当前用户的数据。\n",
         "tags": [
           "流水分类"
         ],
@@ -2831,9 +2928,10 @@
         }
       }
     },
-    "/api/entry/flow/type/update": {
+    "/api/entry/flow/type/rule/save": {
       "post": {
-        "summary": "更新流水类型",
+        "summary": "保存类型的 CSV 映射和字符串匹配规则",
+        "description": "按类型整体替换规则；同一个映射串只能属于一个类型。",
         "tags": [
           "流水分类"
         ],
@@ -2854,7 +2952,7 @@
         },
         "responses": {
           "200": {
-            "description": "类型更新成功",
+            "description": "保存成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -2862,9 +2960,35 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "更新失败",
+          }
+        }
+      }
+    },
+    "/api/entry/flow/type/update": {
+      "post": {
+        "summary": "修改类型名称或适用范围",
+        "description": "改名时同步更新当前用户所有引用旧名称的流水；系统预置类型不允许改名。",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenericJsonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修改成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3242,76 +3366,6 @@
         "responses": {
           "200": {
             "description": "测试成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/entry/typeRelation/list": {
-      "post": {
-        "summary": "获取类型关系列表",
-        "tags": [
-          "类型映射"
-        ],
-        "security": [
-          {
-            "Authorization": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenericJsonRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "类型关系列表获取成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/entry/typeRelation/update": {
-      "post": {
-        "summary": "更新类型关系",
-        "tags": [
-          "类型映射"
-        ],
-        "security": [
-          {
-            "Authorization": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenericJsonRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "类型关系更新成功",
             "content": {
               "application/json": {
                 "schema": {

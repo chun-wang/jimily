@@ -38,6 +38,55 @@ model UserTypeAISetting {
   @@map("user_type_ai_settings")
 }
 
+/// 用户类型主表（独立表，应用初始化时创建）
+model UserType {
+  id        Int      @id @default(autoincrement()) /// 主键
+  userId    Int /// 所属用户 ID
+  name      String   @db.VarChar(50) /// 类型名称
+  flowType  String?  @db.VarChar(20) /// 适用范围：收入、支出；为空表示通用
+  sort      Int      @default(0) /// 排序
+  isSystem  Boolean  @default(false) /// 是否系统预置类型（AI 固定枚举）
+  createAt  DateTime @default(now()) /// 创建时间
+  updateAt  DateTime @updatedAt /// 更新时间
+
+  csvMappings UserTypeCsvMapping[]
+  textRules   UserTypeTextRule[]
+
+  @@unique([userId, name])
+  @@index([userId, flowType, sort])
+  @@map("user_types")
+}
+
+/// 用户类型 CSV 原始分类映射（一个原始分类只能映射到一个类型）
+model UserTypeCsvMapping {
+  id       Int      @id @default(autoincrement()) /// 主键
+  userId   Int /// 所属用户 ID
+  typeId   Int /// 关联类型 ID
+  source   String   @db.VarChar(200) /// CSV/第三方原始交易分类
+  createAt DateTime @default(now()) /// 创建时间
+
+  type UserType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, source])
+  @@index([typeId])
+  @@map("user_type_csv_mappings")
+}
+
+/// 用户类型字符串匹配规则（流水名称/备注包含该文本）
+model UserTypeTextRule {
+  id       Int      @id @default(autoincrement()) /// 主键
+  userId   Int /// 所属用户 ID
+  typeId   Int /// 关联类型 ID
+  pattern  String   @db.VarChar(200) /// 匹配文本
+  createAt DateTime @default(now()) /// 创建时间
+
+  type UserType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pattern])
+  @@index([typeId])
+  @@map("user_type_text_rules")
+}
+
 /// 流水/交易记录表
 model Flow {
   id           Int      @id @default(autoincrement()) /// 主键

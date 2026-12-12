@@ -23,3 +23,17 @@ export async function ensureUserTypeAISettingTable(): Promise<void> {
     )
   `);
 }
+
+let userTypeAISettingTablePromise: Promise<void> | null = null;
+
+/** 同一进程只执行一次建表，失败后允许下次请求重试 */
+export function ensureUserTypeAISettingTableOnce(): Promise<void> {
+  if (!userTypeAISettingTablePromise) {
+    userTypeAISettingTablePromise =
+      ensureUserTypeAISettingTable().catch((err) => {
+        userTypeAISettingTablePromise = null;
+        throw err;
+      });
+  }
+  return userTypeAISettingTablePromise;
+}

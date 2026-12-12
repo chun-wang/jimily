@@ -53,6 +53,9 @@ export const AnyNull = runtime.AnyNull
 export const ModelName = {
   User: 'User',
   UserTypeAISetting: 'UserTypeAISetting',
+  UserType: 'UserType',
+  UserTypeCsvMapping: 'UserTypeCsvMapping',
+  UserTypeTextRule: 'UserTypeTextRule',
   Flow: 'Flow',
   FundAccount: 'FundAccount',
   Budget: 'Budget',
@@ -114,6 +117,42 @@ export const UserTypeAISettingScalarFieldEnum = {
 } as const
 
 export type UserTypeAISettingScalarFieldEnum = (typeof UserTypeAISettingScalarFieldEnum)[keyof typeof UserTypeAISettingScalarFieldEnum]
+
+
+export const UserTypeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  name: 'name',
+  flowType: 'flowType',
+  sort: 'sort',
+  isSystem: 'isSystem',
+  createAt: 'createAt',
+  updateAt: 'updateAt'
+} as const
+
+export type UserTypeScalarFieldEnum = (typeof UserTypeScalarFieldEnum)[keyof typeof UserTypeScalarFieldEnum]
+
+
+export const UserTypeCsvMappingScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  typeId: 'typeId',
+  source: 'source',
+  createAt: 'createAt'
+} as const
+
+export type UserTypeCsvMappingScalarFieldEnum = (typeof UserTypeCsvMappingScalarFieldEnum)[keyof typeof UserTypeCsvMappingScalarFieldEnum]
+
+
+export const UserTypeTextRuleScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  typeId: 'typeId',
+  pattern: 'pattern',
+  createAt: 'createAt'
+} as const
+
+export type UserTypeTextRuleScalarFieldEnum = (typeof UserTypeTextRuleScalarFieldEnum)[keyof typeof UserTypeTextRuleScalarFieldEnum]
 
 
 export const FlowScalarFieldEnum = {

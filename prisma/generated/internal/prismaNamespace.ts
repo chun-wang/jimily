@@ -386,6 +386,9 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 export const ModelName = {
   User: 'User',
   UserTypeAISetting: 'UserTypeAISetting',
+  UserType: 'UserType',
+  UserTypeCsvMapping: 'UserTypeCsvMapping',
+  UserTypeTextRule: 'UserTypeTextRule',
   Flow: 'Flow',
   FundAccount: 'FundAccount',
   Budget: 'Budget',
@@ -419,7 +422,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "userTypeAISetting" | "flow" | "fundAccount" | "budget" | "liability" | "liabilityRepayPlan" | "liabilityRepayRecord" | "receivable" | "receivableCollectPlan" | "receivableCollectRecord" | "investmentProduct" | "investmentDetail" | "fixedFlow" | "typeRelation" | "systemAIProvider" | "systemTheme" | "systemConfig" | "userChatSession" | "userChatMessage"
+    modelProps: "user" | "userTypeAISetting" | "userType" | "userTypeCsvMapping" | "userTypeTextRule" | "flow" | "fundAccount" | "budget" | "liability" | "liabilityRepayPlan" | "liabilityRepayRecord" | "receivable" | "receivableCollectPlan" | "receivableCollectRecord" | "investmentProduct" | "investmentDetail" | "fixedFlow" | "typeRelation" | "systemAIProvider" | "systemTheme" | "systemConfig" | "userChatSession" | "userChatMessage"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -568,6 +571,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.UserTypeAISettingCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.UserTypeAISettingCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserType: {
+      payload: Prisma.$UserTypePayload<ExtArgs>
+      fields: Prisma.UserTypeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserTypeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserTypeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        findFirst: {
+          args: Prisma.UserTypeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserTypeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        findMany: {
+          args: Prisma.UserTypeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>[]
+        }
+        create: {
+          args: Prisma.UserTypeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        createMany: {
+          args: Prisma.UserTypeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserTypeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>[]
+        }
+        delete: {
+          args: Prisma.UserTypeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        update: {
+          args: Prisma.UserTypeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        deleteMany: {
+          args: Prisma.UserTypeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserTypeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserTypeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>[]
+        }
+        upsert: {
+          args: Prisma.UserTypeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypePayload>
+        }
+        aggregate: {
+          args: Prisma.UserTypeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserType>
+        }
+        groupBy: {
+          args: Prisma.UserTypeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserTypeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserTypeCsvMapping: {
+      payload: Prisma.$UserTypeCsvMappingPayload<ExtArgs>
+      fields: Prisma.UserTypeCsvMappingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserTypeCsvMappingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserTypeCsvMappingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        findFirst: {
+          args: Prisma.UserTypeCsvMappingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserTypeCsvMappingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        findMany: {
+          args: Prisma.UserTypeCsvMappingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>[]
+        }
+        create: {
+          args: Prisma.UserTypeCsvMappingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        createMany: {
+          args: Prisma.UserTypeCsvMappingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserTypeCsvMappingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>[]
+        }
+        delete: {
+          args: Prisma.UserTypeCsvMappingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        update: {
+          args: Prisma.UserTypeCsvMappingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        deleteMany: {
+          args: Prisma.UserTypeCsvMappingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserTypeCsvMappingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserTypeCsvMappingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>[]
+        }
+        upsert: {
+          args: Prisma.UserTypeCsvMappingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeCsvMappingPayload>
+        }
+        aggregate: {
+          args: Prisma.UserTypeCsvMappingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserTypeCsvMapping>
+        }
+        groupBy: {
+          args: Prisma.UserTypeCsvMappingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeCsvMappingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserTypeCsvMappingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeCsvMappingCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserTypeTextRule: {
+      payload: Prisma.$UserTypeTextRulePayload<ExtArgs>
+      fields: Prisma.UserTypeTextRuleFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserTypeTextRuleFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserTypeTextRuleFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        findFirst: {
+          args: Prisma.UserTypeTextRuleFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserTypeTextRuleFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        findMany: {
+          args: Prisma.UserTypeTextRuleFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>[]
+        }
+        create: {
+          args: Prisma.UserTypeTextRuleCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        createMany: {
+          args: Prisma.UserTypeTextRuleCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserTypeTextRuleCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>[]
+        }
+        delete: {
+          args: Prisma.UserTypeTextRuleDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        update: {
+          args: Prisma.UserTypeTextRuleUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        deleteMany: {
+          args: Prisma.UserTypeTextRuleDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserTypeTextRuleUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserTypeTextRuleUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>[]
+        }
+        upsert: {
+          args: Prisma.UserTypeTextRuleUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeTextRulePayload>
+        }
+        aggregate: {
+          args: Prisma.UserTypeTextRuleAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserTypeTextRule>
+        }
+        groupBy: {
+          args: Prisma.UserTypeTextRuleGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeTextRuleGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserTypeTextRuleCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeTextRuleCountAggregateOutputType> | number
         }
       }
     }
@@ -1969,6 +2194,42 @@ export const UserTypeAISettingScalarFieldEnum = {
 export type UserTypeAISettingScalarFieldEnum = (typeof UserTypeAISettingScalarFieldEnum)[keyof typeof UserTypeAISettingScalarFieldEnum]
 
 
+export const UserTypeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  name: 'name',
+  flowType: 'flowType',
+  sort: 'sort',
+  isSystem: 'isSystem',
+  createAt: 'createAt',
+  updateAt: 'updateAt'
+} as const
+
+export type UserTypeScalarFieldEnum = (typeof UserTypeScalarFieldEnum)[keyof typeof UserTypeScalarFieldEnum]
+
+
+export const UserTypeCsvMappingScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  typeId: 'typeId',
+  source: 'source',
+  createAt: 'createAt'
+} as const
+
+export type UserTypeCsvMappingScalarFieldEnum = (typeof UserTypeCsvMappingScalarFieldEnum)[keyof typeof UserTypeCsvMappingScalarFieldEnum]
+
+
+export const UserTypeTextRuleScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  typeId: 'typeId',
+  pattern: 'pattern',
+  createAt: 'createAt'
+} as const
+
+export type UserTypeTextRuleScalarFieldEnum = (typeof UserTypeTextRuleScalarFieldEnum)[keyof typeof UserTypeTextRuleScalarFieldEnum]
+
+
 export const FlowScalarFieldEnum = {
   id: 'id',
   flowNo: 'flowNo',
@@ -2483,6 +2744,9 @@ export type PrismaClientOptions = ({
 export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
   userTypeAISetting?: Prisma.UserTypeAISettingOmit
+  userType?: Prisma.UserTypeOmit
+  userTypeCsvMapping?: Prisma.UserTypeCsvMappingOmit
+  userTypeTextRule?: Prisma.UserTypeTextRuleOmit
   flow?: Prisma.FlowOmit
   fundAccount?: Prisma.FundAccountOmit
   budget?: Prisma.BudgetOmit

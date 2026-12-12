@@ -1,6 +1,7 @@
 export * from "./types";
 export * from "./user";
 export * from "./user-type-ai-setting";
+export * from "./user-type";
 export * from "./flow";
 export * from "./budget";
 export * from "./liability";
@@ -14,7 +15,6 @@ export * from "./investment-detail";
 export * from "./fund-account";
 export * from "./flow-account-balance";
 export * from "./fixed-flow";
-export * from "./type-relation";
 export * from "./system-ai-provider";
 export * from "./system-theme";
 export * from "./system-config";

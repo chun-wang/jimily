@@ -1,4 +1,5 @@
 import prisma from "~~/server/lib/prisma";
+import { ensureUserTypeAISettingTableOnce } from "./user-type-ai-setting";
 import type { Prisma } from "~~/prisma/generated/client";
 
 type User =
@@ -95,6 +96,7 @@ export interface UserTypeAISetting {
 export async function getUserTypeAISetting(
   userId: number,
 ): Promise<UserTypeAISetting> {
+  await ensureUserTypeAISettingTableOnce();
   const setting = await prisma.userTypeAISetting.findUnique({
     where: { userId },
   });
@@ -109,6 +111,7 @@ export async function updateUserTypeAISetting(
   userId: number,
   data: UserTypeAISetting,
 ): Promise<UserTypeAISetting> {
+  await ensureUserTypeAISettingTableOnce();
   const setting = await prisma.userTypeAISetting.upsert({
     where: { userId },
     create: {

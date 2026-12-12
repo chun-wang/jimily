@@ -18,12 +18,6 @@ export const getIndustryType = (flowType: string): Promise<any[]> => {
   });
 };
 
-export const getTypeRelation = (): Promise<TypeRelation[]> => {
-  return doApi.post<TypeRelation[]>("api/entry/typeRelation/list", {
-    
-  });
-};
-
 export interface TypeAISetting {
   enabled: boolean;
   prompt: string;

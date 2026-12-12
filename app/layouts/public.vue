@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  showSetConvertDialog,
   showChangePasswordDialog,
   showJimiAssistant,
 } from "~/utils/flag";
@@ -79,10 +78,6 @@ const navigateToPath = (path: string) => {
   navigateTo({ path: `/${path}` });
 };
 
-const openConvertDialog = () => {
-  showSetConvertDialog.value = true;
-};
-
 const openChangePasswordDialog = () => {
   showChangePasswordDialog.value = true;
 };
@@ -107,7 +102,7 @@ const openJimi = () => {
   <div class="h-screen p-0 m-0 overflow-hidden">
     <!-- Header -->
     <LayoutAppHeader :is-mobile="isMobile" @toggle-sidebar="sidebarOpen = !sidebarOpen" @logout="logout"
-      @open-convert-dialog="openConvertDialog" @open-change-password-dialog="openChangePasswordDialog" />
+      @open-change-password-dialog="openChangePasswordDialog" />
 
     <div class="flex relative" style="height: calc(100vh - 64px)" :class="{ 'pb-12': isMobile }">
       <!-- Sidebar - Desktop -->
@@ -157,7 +152,6 @@ const openJimi = () => {
     <JimiDialog v-if="!isMobile && showJimiAssistant" />
 
     <!-- Dialogs -->
-    <DialogSetConvertDialog v-if="showSetConvertDialog" />
     <DialogChangePasswordDialog v-if="showChangePasswordDialog" />
   </div>
 </template>

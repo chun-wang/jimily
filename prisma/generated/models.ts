@@ -10,6 +10,9 @@
  */
 export type * from './models/User.js'
 export type * from './models/UserTypeAISetting.js'
+export type * from './models/UserType.js'
+export type * from './models/UserTypeCsvMapping.js'
+export type * from './models/UserTypeTextRule.js'
 export type * from './models/Flow.js'
 export type * from './models/FundAccount.js'
 export type * from './models/Budget.js'

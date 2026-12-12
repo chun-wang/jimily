@@ -1,7 +1,7 @@
 import prisma from "~~/server/lib/prisma";
 import { ensureDatabaseMigrations } from "~~/server/lib/db-migrations";
 import { ensureUserTypeAISettingTable } from "~~/server/utils/db/user-type-ai-setting";
-import { initTypeRelation } from "../utils/data";
+import { ensureUserTypeTablesOnce } from "~~/server/utils/db/user-type";
 
 let initTask: Promise<void> | null = null;
 
@@ -14,6 +14,13 @@ async function runStartupInitialization() {
   } catch (err) {
     // 新表只影响 AI 类别识别设置，建表失败时不让整个应用无法启动
     console.error("Init user_type_ai_settings failed", err);
+  }
+
+  try {
+    await ensureUserTypeTablesOnce();
+  } catch (err) {
+    // 类型表建表失败时不阻塞应用启动，首次访问类型接口时会再次尝试
+    console.error("Init user_types tables failed", err);
   }
 
   const nums = await prisma.systemConfig.count();
@@ -166,7 +173,6 @@ async function runStartupInitialization() {
     where: { eliminate: null },
     data: { eliminate: 0 },
   });
-  initTypeRelation();
 }
 
 export default defineNitroPlugin(async () => {

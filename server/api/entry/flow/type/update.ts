@@ -1,10 +1,11 @@
-import prisma from "~~/server/lib/prisma";
+import { updateUserType, UserTypeError } from "~~/server/utils/db";
 
 /**
  * @swagger
  * /api/entry/flow/type/update:
  *   post:
- *     summary: 更新流水类型
+ *     summary: 修改类型名称或适用范围
+ *     description: 改名时同步更新当前用户所有引用旧名称的流水；系统预置类型不允许改名。
  *     tags: ["流水分类"]
  *     security:
  *       - Authorization: []
@@ -13,47 +14,26 @@ import prisma from "~~/server/lib/prisma";
  *       content:
  *         application/json:
  *           schema:
- *             type: string 类型分类
- *             oldValue: string 原类型值
- *             value: string 新类型值
+ *             id: number 类型 ID
+ *             name: string 新名称（可选）
+ *             flowType: string 适用范围（收入/支出/空，可选）
  *     responses:
  *       200:
- *         description: 类型更新成功
+ *         description: 修改成功
  *         content:
  *           application/json:
  *             schema:
  *               Result:
- *                 d:
- *                   count: 更新的记录数量
- *       400:
- *         description: 更新失败
- *         content:
- *           application/json:
- *             schema:
- *               Error: {
- *                 message: 错误信息（"Not Find ID" | "Not Find value" | "Unknown Type"）
- *               }
+ *                 d: object { id, name }
  */
 export default defineEventHandler(async (event) => {
   const userId = await getUserId(event);
   const body = await readBody(event);
-
-  if (!body.value || !body.type || !body.oldValue) {
-    return error("Not Find value");
+  try {
+    const data = await updateUserType(userId, body ?? {});
+    return success(data);
+  } catch (err) {
+    if (err instanceof UserTypeError) return error(err.message);
+    throw err;
   }
-
-  const where: any = { userId };
-  const data: any = {};
-  if (body.type == "支出类型/收入类型") {
-    where.industryType = String(body.oldValue);
-    data.industryType = String(body.value);
-  } else {
-    return error("Unknown Type");
-  }
-
-  const updated = await prisma.flow.updateMany({
-    where,
-    data,
-  });
-  return success(updated);
 });

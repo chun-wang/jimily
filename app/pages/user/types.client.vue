@@ -1,97 +1,13 @@
 <template>
   <div class="p-2 md:p-4 bg-surface-muted min-h-full">
-    <!-- 筛选抽屉 (全设备通用) -->
-    <div
-      v-if="searchPanelVisible"
-      class="fixed inset-0 bg-black bg-opacity-50 z-50"
-      @click="searchPanelVisible = false"
-    >
-      <div
-        class="fixed right-0 top-0 h-full w-full max-w-md bg-surface shadow-xl transform transition-transform duration-300 p-2 md:p-4 overflow-y-auto"
-        @click.stop
-      >
-        <div class="flex justify-between items-center mb-6">
-          <h3 class="text-lg font-semibold text-foreground">筛选条件</h3>
-          <button
-            @click="searchPanelVisible = false"
-            class="text-muted hover:text-foreground hover:bg-surface-muted p-2 rounded-lg transition-colors"
-          >
-            <svg
-              class="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              ></path>
-            </svg>
-          </button>
-        </div>
-
-        <div class="space-y-6">
-          <div>
-            <label class="block text-sm font-medium text-foreground mb-2"
-              >类型分类</label
-            >
-            <select
-              v-model="typeQueryRef.type"
-              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-            >
-              <option value="">全部</option>
-              <option
-                v-for="option in typerOptions"
-                :key="option"
-                :value="option"
-              >
-                {{ option }}
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-foreground mb-2"
-              >类型名称</label
-            >
-            <input
-              v-model="typeQueryRef.value"
-              type="text"
-              placeholder="请输入类型名称..."
-              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-            />
-          </div>
-
-          <!-- 操作按钮 -->
-          <div class="flex gap-3 pt-4 border-t border-border">
-            <button
-              @click="clearFilters"
-              class="flex-1 px-4 py-2 bg-secondary-200 hover:bg-secondary-300 dark:bg-secondary-600 dark:hover:bg-secondary-500 text-foreground rounded-lg transition-colors duration-200 font-medium"
-            >
-              清空筛选
-            </button>
-            <button
-              @click="searchPanelVisible = false"
-              class="flex-1 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 font-medium"
-            >
-              确定
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 操作栏 -->
     <div
       class="bg-surface rounded-lg shadow-sm border border-border p-2 mb-2 md:mb-4"
     >
       <div class="flex flex-col sm:flex-row gap-2 justify-between">
-        <!-- 左侧操作按钮 -->
         <div class="flex flex-wrap gap-2">
           <button
-            @click="showConfig"
+            @click="openCreateDialog()"
             class="px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 flex items-center gap-2 text-sm font-medium whitespace-nowrap"
           >
             <svg
@@ -104,10 +20,10 @@
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 stroke-width="2"
-                d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4"
-              ></path>
+                d="M12 4v16m8-8H4"
+              />
             </svg>
-            CSV导入映射配置
+            新增类型
           </button>
 
           <button
@@ -125,7 +41,7 @@
                 stroke-linejoin="round"
                 stroke-width="2"
                 d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"
-              ></path>
+              />
             </svg>
             AI 类别识别
             <span
@@ -155,42 +71,57 @@
                 stroke-linejoin="round"
                 stroke-width="2"
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              ></path>
+              />
             </svg>
             历史数据重算
           </button>
+
         </div>
 
-        <!-- 右侧筛选按钮 -->
-        <div>
-          <button
-            @click="searchPanelVisible = !searchPanelVisible"
-            class="px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 flex items-center gap-2 text-sm font-medium whitespace-nowrap"
-          >
-            <svg
-              class="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.207A1 1 0 013 6.5V4z"
-              ></path>
-            </svg>
-            筛选
-          </button>
+        <div class="w-full sm:w-64">
+          <input
+            v-model="keyword"
+            type="text"
+            placeholder="搜索类型名称或规则..."
+            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+          />
         </div>
       </div>
     </div>
 
-    <!-- 数据分组展示 -->
+    <!-- 未归类流水分类 -->
+    <div
+      v-if="!loading && unclassified.length > 0"
+      class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-lg p-3 mb-2 md:mb-4"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium text-amber-800 dark:text-amber-300">
+            未归类分类（{{ unclassified.length }}）
+          </p>
+          <p class="text-xs text-amber-700/80 dark:text-amber-400/80 mt-1">
+            这些分类只存在于历史流水中，导入或历史重算时会自动补入类型表；也可以点击立即新增。
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button
+          v-for="item in unclassified"
+          :key="item.name"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-surface border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+          @click="openCreateDialog(item.name)"
+        >
+          {{ item.name }}
+          <span class="opacity-70">{{ item.flowCount }} 条</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 类型列表 -->
     <div
       class="bg-surface shadow-sm border border-border overflow-hidden rounded-lg"
     >
-      <!-- 加载状态 -->
       <div v-if="loading" class="flex justify-center items-center py-12">
         <div
           class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"
@@ -198,178 +129,268 @@
         <span class="ml-2 text-muted">加载中...</span>
       </div>
 
-      <!-- 两组 Tag 展示 -->
-      <div
-        v-if="!loading && types.length"
-        class="p-4 md:p-6 space-y-8 max-h-[80vh] overflow-y-auto"
-      >
-        <!-- 第一组：收入类型/支出类型 -->
-        <div>
-          <h3 class="text-sm font-medium text-muted mb-3">
-            收入类型 / 支出类型
-          </h3>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="item in typeGroupFlow"
-              :key="`${item.type}-${item.value}`"
-              type="button"
-              @click="openUpdateDialog(item)"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300 hover:bg-primary-200 dark:hover:bg-primary-800/50 transition-colors border border-primary-200 dark:border-primary-700/50"
-              title="点击编辑"
-            >
-              <span>{{ item.value }}</span>
-              <svg
-                class="w-3.5 h-3.5 opacity-70"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- 第二组：支付方式/收款方式 -->
-        <!-- <div>
-          <h3 class="text-sm font-medium text-muted mb-3">
-            支付方式 / 收款方式
-          </h3>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="item in typeGroupPay"
-              :key="`${item.type}-${item.value}`"
-              type="button"
-              @click="openUpdateDialog(item)"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-secondary-100 text-secondary-700 dark:bg-secondary-900/40 dark:text-secondary-300 hover:bg-secondary-200 dark:hover:bg-secondary-800/50 transition-colors border border-secondary-200 dark:border-secondary-700/50"
-              title="点击编辑"
-            >
-              <span>{{ item.value }}</span>
-              <svg
-                class="w-3.5 h-3.5 opacity-70"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                />
-              </svg>
-            </button>
-          </div>
-        </div> -->
+      <div v-else-if="filteredTypes.length === 0" class="text-center py-12">
+        <h3 class="text-lg font-medium text-foreground mb-2">暂无类型</h3>
+        <p class="text-muted">点击「新增类型」创建第一个类型</p>
       </div>
 
-      <!-- 空状态 -->
-      <div v-if="!loading && types.length === 0" class="text-center py-12">
-        <div class="text-muted mb-4">
-          <svg
-            class="mx-auto h-12 w-12"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-            />
-          </svg>
-        </div>
-        <h3 class="text-lg font-medium text-foreground mb-2">暂无类型数据</h3>
-        <p class="text-muted">请先添加一些流水记录，类型数据会自动生成</p>
+      <div v-else class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-surface-muted text-muted">
+            <tr>
+              <th class="text-left font-medium px-4 py-3">类型名称</th>
+              <th class="text-left font-medium px-4 py-3">范围</th>
+              <th class="text-left font-medium px-4 py-3">流水数</th>
+              <th class="text-left font-medium px-4 py-3">关联规则</th>
+              <th class="text-right font-medium px-4 py-3">操作</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="row in filteredTypes" :key="row.id">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-foreground">{{ row.name }}</span>
+                  <span
+                    v-if="row.isSystem"
+                    class="px-1.5 py-0.5 rounded text-[10px] bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
+                  >
+                    系统
+                  </span>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-muted">
+                {{ row.flowType || "通用" }}
+              </td>
+              <td class="px-4 py-3 text-muted">{{ row.flowCount }}</td>
+              <td class="px-4 py-3">
+                <button
+                  type="button"
+                  class="text-left text-primary-600 hover:text-primary-500 dark:text-primary-400"
+                  @click="openRulesDialog(row)"
+                >
+                  字符串 {{ row.textPatterns.length }} 个 / CSV {{ row.csvSources.length }} 个
+                </button>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex justify-end gap-2 whitespace-nowrap">
+                  <button
+                    type="button"
+                    class="px-2 py-1 rounded border border-border text-foreground hover:bg-surface-muted"
+                    @click="openEditDialog(row)"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    class="px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20 disabled:opacity-40 disabled:cursor-not-allowed"
+                    :disabled="row.isSystem"
+                    :title="row.isSystem ? '系统预置类型不允许删除' : '删除类型'"
+                    @click="openDeleteDialog(row)"
+                  >
+                    删除
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
-    <!-- 编辑对话框 -->
+    <!-- 新增/编辑类型 -->
     <div
-      v-if="typeDialog.visible"
+      v-if="typeFormDialog.visible"
       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
     >
       <div
-        class="bg-surface rounded-lg shadow-xl w-full max-w-md transform transition-all"
+        class="bg-surface rounded-lg shadow-xl w-full max-w-md"
         @click.stop
       >
-        <!-- 对话框标题 -->
         <div class="px-6 py-4 border-b border-border">
           <h3 class="text-lg font-semibold text-foreground">
-            {{ typeDialog.title }}
+            {{ typeFormDialog.mode === "create" ? "新增类型" : "编辑类型" }}
           </h3>
-          <p class="text-sm text-pink-600 dark:text-pink-400 mt-1">
-            修改类型名称会自动修改关联的所有流水
+          <p class="text-sm text-muted mt-1">
+            类型改名会同步修改关联流水的分类；系统预置类型不允许改名。
           </p>
         </div>
 
-        <!-- 对话框内容 -->
         <div class="px-6 py-4 space-y-4">
           <div>
             <label class="block text-sm font-medium text-foreground mb-2"
-              >类型分类</label
+              >类型名称</label
             >
             <input
-              v-model="editType.type"
+              v-model="typeFormDialog.name"
               type="text"
-              disabled
-              class="w-full px-3 py-2 border border-border rounded-lg bg-surface-muted text-muted"
+              maxlength="50"
+              :disabled="
+                typeFormDialog.mode === 'edit' && typeFormDialog.isSystem
+              "
+              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-surface-muted disabled:text-muted"
+              placeholder="请输入类型名称"
             />
           </div>
 
           <div>
             <label class="block text-sm font-medium text-foreground mb-2"
-              >原类型名称</label
+              >适用范围</label
             >
-            <input
-              v-model="editType.oldValue"
-              type="text"
-              disabled
-              class="w-full px-3 py-2 border border-border rounded-lg bg-surface-muted text-muted"
-            />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-foreground mb-2"
-              >新类型名称</label
-            >
-            <input
-              v-model="editType.value"
-              type="text"
-              autofocus
+            <select
+              v-model="typeFormDialog.flowType"
               class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="请输入新的类型名称"
-            />
+            >
+              <option value="">通用</option>
+              <option value="支出">支出</option>
+              <option value="收入">收入</option>
+            </select>
           </div>
         </div>
 
-        <!-- 对话框操作按钮 -->
-        <div
-          class="px-6 py-4 border-t border-gray-200 dark:border-gray-600 flex justify-center gap-4"
-        >
+        <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
           <button
-            @click="cancelEdit"
+            type="button"
             class="px-4 py-2 bg-secondary-300 hover:bg-secondary-400 text-foreground rounded-lg transition-colors duration-200 font-medium"
+            @click="typeFormDialog.visible = false"
           >
             取消
           </button>
           <button
-            @click="confirmTypeChange()"
-            class="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 font-medium"
+            type="button"
+            :disabled="typeFormSaving"
+            class="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 font-medium disabled:opacity-60"
+            @click="saveTypeForm"
           >
-            确定
+            {{ typeFormSaving ? "保存中..." : "保存" }}
           </button>
         </div>
       </div>
     </div>
 
-    <!-- AI 类别识别设置对话框 -->
+    <!-- 关联规则 -->
+    <div
+      v-if="rulesDialog.visible"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+    >
+      <div
+        class="bg-surface rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col"
+        @click.stop
+      >
+        <div class="px-6 py-4 border-b border-border">
+          <h3 class="text-lg font-semibold text-foreground">
+            关联规则 · {{ rulesDialog.name }}
+          </h3>
+          <p class="text-sm text-muted mt-1">
+            每行一个值。字符串规则匹配流水名称/备注，CSV 映射匹配导入文件中的原始交易分类；同一个值只能属于一个类型。
+          </p>
+        </div>
+
+        <div class="px-6 py-4 space-y-5 overflow-y-auto">
+          <div>
+            <label class="block text-sm font-medium text-foreground mb-2">
+              字符串匹配规则
+            </label>
+            <textarea
+              v-model="rulesDialog.text"
+              rows="7"
+              class="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm leading-6 resize-y"
+              placeholder="例如：星巴克&#10;瑞幸咖啡"
+            ></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-foreground mb-2">
+              CSV / 第三方原始分类
+            </label>
+            <textarea
+              v-model="rulesDialog.csv"
+              rows="7"
+              class="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm leading-6 resize-y"
+              placeholder="例如：食品酒饮&#10;餐饮美食"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-border flex justify-end gap-3 shrink-0">
+          <button
+            type="button"
+            class="px-4 py-2 bg-secondary-300 hover:bg-secondary-400 text-foreground rounded-lg transition-colors duration-200 font-medium"
+            @click="rulesDialog.visible = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            :disabled="rulesSaving"
+            class="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 font-medium disabled:opacity-60"
+            @click="saveRules"
+          >
+            {{ rulesSaving ? "保存中..." : "保存规则" }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除类型 -->
+    <div
+      v-if="deleteDialog.visible"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+    >
+      <div
+        class="bg-surface rounded-lg shadow-xl w-full max-w-md"
+        @click.stop
+      >
+        <div class="px-6 py-4 border-b border-border">
+          <h3 class="text-lg font-semibold text-foreground">删除类型</h3>
+          <p class="text-sm text-muted mt-1">
+            确定删除「{{ deleteDialog.name }}」？系统预置类型不允许删除。
+          </p>
+        </div>
+
+        <div class="px-6 py-4 space-y-4">
+          <p v-if="deleteDialog.flowCount > 0" class="text-sm text-amber-700 dark:text-amber-300">
+            该类型仍被 {{ deleteDialog.flowCount }} 条流水使用，请选择迁移目标：
+          </p>
+          <select
+            v-if="deleteDialog.flowCount > 0"
+            v-model="deleteDialog.reassignToTypeId"
+            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          >
+            <option :value="null">请选择目标类型</option>
+            <option
+              v-for="item in deleteTargetOptions"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.name }}
+            </option>
+          </select>
+          <p v-else class="text-sm text-muted">
+            该类型没有关联流水，删除后其规则也会一并删除。
+          </p>
+        </div>
+
+        <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+          <button
+            type="button"
+            class="px-4 py-2 bg-secondary-300 hover:bg-secondary-400 text-foreground rounded-lg transition-colors duration-200 font-medium"
+            @click="deleteDialog.visible = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            :disabled="deleteSaving"
+            class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors duration-200 font-medium disabled:opacity-60"
+            @click="confirmDelete"
+          >
+            {{ deleteSaving ? "删除中..." : "确认删除" }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI 类别识别设置 -->
     <div
       v-if="typeAiDialogVisible"
       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
@@ -381,7 +402,7 @@
         <div class="px-6 py-4 border-b border-border">
           <h3 class="text-lg font-semibold text-foreground">AI 类别识别</h3>
           <p class="text-sm text-muted mt-1">
-            复用「AI 服务管理」中已启用的服务商，为类型映射未命中的消费流水识别分类。
+            复用「AI 服务管理」中已启用的服务商；名称/备注规则未命中时，支出流水按优先级调用 AI。
           </p>
         </div>
 
@@ -394,7 +415,7 @@
                 导入 / 重算时调用 AI 识别类型
               </p>
               <p class="text-xs text-muted mt-1 leading-5">
-                开启后，CSV 导入和「历史数据重算」中类型映射未命中的流水会调用模型识别。默认关闭；关闭时仍按现有类型映射处理。
+                开启后，CSV 导入和「历史数据重算」中名称/备注规则未命中的支出流水会调用模型识别。默认关闭；关闭时继续按类型规则处理。
               </p>
             </div>
             <UiToggleSwitch
@@ -425,7 +446,7 @@
               placeholder="请输入类别识别提示词"
             ></textarea>
             <p class="text-xs text-muted mt-2 leading-5">
-              模型只允许输出这些消费类型：购物消费、交通出行、服饰美容、休闲娱乐、充值缴费、餐饮美食、生活日用、母婴亲子、转账、文体教育、还款、医疗保健、旅游酒店。
+              模型只允许输出这些消费类型：购物消费、交通出行、服饰美容、休闲娱乐、充值缴费、餐饮美食、生活日用、母婴亲子、转账、文体教育、还款、医疗保健、旅游酒店。AI 结果会补入类型表。
             </p>
           </div>
         </div>
@@ -461,42 +482,73 @@ definePageMeta({
   middleware: ["auth"],
 });
 
-import type { Typer } from "~/utils/model";
-import { showSetConvertDialog } from "~/utils/flag";
 import {
   getTypeAISetting,
   updateTypeAISetting,
   type TypeAISetting,
 } from "~/utils/apis";
 
-// 加载蒙版显示控制器
-const searchPanelVisible = ref(false);
+interface UserTypeRow {
+  id: number;
+  name: string;
+  flowType: string | null;
+  isSystem: boolean;
+  flowCount: number;
+  csvSources: string[];
+  textPatterns: string[];
+}
+
+interface TypeListResult {
+  types: UserTypeRow[];
+  unclassified: Array<{ name: string; flowCount: number }>;
+}
+
 const loading = ref(true);
-const typerOptions = ref<string[]>(["支出类型/收入类型"]);
+const keyword = ref("");
+const types = ref<UserTypeRow[]>([]);
+const unclassified = ref<Array<{ name: string; flowCount: number }>>([]);
 
-// 列表数据绑定
-const types = ref<Typer[]>([]);
-const allTypes = ref<Typer[]>([]);
-
-// 分组：收入/支出类型 与 支付/收款方式
-const TYPE_FLOW = "支出类型/收入类型";
-const typeGroupFlow = computed(() =>
-  types.value.filter((t) => t.type === TYPE_FLOW),
-);
-
-const typeQueryRef = ref<Typer>({
-  value: "",
+const filteredTypes = computed(() => {
+  const query = keyword.value.trim().toLocaleLowerCase();
+  if (!query) return types.value;
+  return types.value.filter(
+    (row) =>
+      row.name.toLocaleLowerCase().includes(query) ||
+      row.csvSources.some((item) => item.toLocaleLowerCase().includes(query)) ||
+      row.textPatterns.some((item) => item.toLocaleLowerCase().includes(query)),
+  );
 });
 
-const editType = ref<Typer>({
-  type: "",
-  value: "",
-});
-
-const typeDialog = ref({
+const typeFormSaving = ref(false);
+const typeFormDialog = ref({
   visible: false,
-  title: "流水类型批量改名",
+  mode: "create" as "create" | "edit",
+  id: 0,
+  name: "",
+  flowType: "",
+  isSystem: false,
 });
+
+const rulesSaving = ref(false);
+const rulesDialog = ref({
+  visible: false,
+  typeId: 0,
+  name: "",
+  text: "",
+  csv: "",
+});
+
+const deleteSaving = ref(false);
+const deleteDialog = ref({
+  visible: false,
+  id: 0,
+  name: "",
+  flowCount: 0,
+  reassignToTypeId: null as number | null,
+});
+const deleteTargetOptions = computed(() =>
+  types.value.filter((row) => row.id !== deleteDialog.value.id),
+);
 
 // AI 类别识别设置
 const typeAiDialogVisible = ref(false);
@@ -563,85 +615,216 @@ const saveTypeAiSetting = async () => {
   }
 };
 
-const openUpdateDialog = (row: Typer) => {
-  editType.value.flowType = row.flowType;
-  editType.value.type = row.type;
-  editType.value.oldValue = row.value;
-  editType.value.value = "";
-  typeDialog.value.visible = true;
-};
-
-const confirmTypeChange = () => {
-  if (!editType.value.value) return;
-  doApi
-    .post<any>("api/entry/flow/type/update", editType.value)
-    .then((res) => {
-      // console.log(res);
-      if (res && res.count > 0) {
-        Alert.success("修改成功，同步修改" + res.count + "条流水数据");
-      } else {
-        Alert.error("修改失败");
-      }
-      typeDialog.value.visible = false;
-      doQuery();
-    })
-    .catch((err) => {
-      Alert.error("修改失败");
-      console.log(err);
-    });
-};
-
-const cancelEdit = () => {
-  typeDialog.value.visible = false;
-};
-
-const doQuery = () => {
+const loadTypes = async () => {
   loading.value = true;
-  // console.log(typeQueryRef.value);
-  doApi
-    .post<Typer[]>("api/entry/flow/type/getAll", {
-      ...typeQueryRef.value,
-    })
-    .then((res) => {
-      // console.log(res);
-      if (res) {
-        // Alert.success("查询成功");
-        types.value = res;
-        allTypes.value = res;
-      }
-    })
-    .catch((err) => {
-      Alert.error("查询出错");
-      console.log(err);
-    })
-    .finally(() => {
-      loading.value = false;
-    });
+  try {
+    const res = await doApi.post<TypeListResult>("api/entry/flow/type/list", {});
+    types.value = Array.isArray(res?.types) ? res.types : [];
+    unclassified.value = Array.isArray(res?.unclassified)
+      ? res.unclassified
+      : [];
+  } catch (err) {
+    console.error("加载类型列表失败:", err);
+    Alert.error("类型列表加载失败");
+  } finally {
+    loading.value = false;
+  }
 };
 
-onMounted(() => {
-  doQuery();
-  ensureTypeAiSetting();
-});
+const openCreateDialog = (name = "") => {
+  typeFormDialog.value = {
+    visible: true,
+    mode: "create",
+    id: 0,
+    name,
+    flowType: "",
+    isSystem: false,
+  };
+};
 
-watch(typeQueryRef.value, () => {
-  types.value = allTypes.value.filter((type) => {
-    return (
-      type.type?.indexOf(typeQueryRef.value.type || "") !== -1 &&
-      type.value?.indexOf(typeQueryRef.value.value || "") !== -1
+const openEditDialog = (row: UserTypeRow) => {
+  typeFormDialog.value = {
+    visible: true,
+    mode: "edit",
+    id: row.id,
+    name: row.name,
+    flowType: row.flowType || "",
+    isSystem: row.isSystem,
+  };
+};
+
+const normalizeTypeNameForCompare = (value: string) =>
+  value.normalize("NFKC").replace(/\s+/g, " ").trim();
+
+const mergeTypeInto = async (source: UserTypeRow, target: UserTypeRow) => {
+  typeFormSaving.value = true;
+  try {
+    await doApi.post("api/entry/flow/type/delete", {
+      id: source.id,
+      reassignToTypeId: target.id,
+    });
+    typeFormDialog.value.visible = false;
+    Alert.success(`已将「${source.name}」合并到「${target.name}」`);
+    await loadTypes();
+  } catch (err) {
+    console.error("合并类型失败:", err);
+  } finally {
+    typeFormSaving.value = false;
+  }
+};
+
+const saveTypeForm = async () => {
+  const name = typeFormDialog.value.name.trim();
+  if (!name) {
+    Alert.error("类型名称不能为空");
+    return;
+  }
+
+  if (typeFormDialog.value.mode === "edit") {
+    const compareName = normalizeTypeNameForCompare(name);
+    const target = types.value.find(
+      (row) =>
+        row.id !== typeFormDialog.value.id &&
+        normalizeTypeNameForCompare(row.name) === compareName,
     );
-  });
-});
+    const source = types.value.find(
+      (row) => row.id === typeFormDialog.value.id,
+    );
+
+    if (target && source) {
+      Confirm.open({
+        title: "类型名称重复",
+        content:
+          `已存在类型「${target.name}」。是否将「${source.name}」的 ` +
+          `${source.flowCount} 条流水合并到「${target.name}」，并删除「${source.name}」？` +
+          "当前类型及其关联规则会被删除，流水会改用目标类型。",
+        confirmText: "合并",
+        cancelText: "取消",
+        confirm: () => {
+          void mergeTypeInto(source, target);
+        },
+        cancel: () => {
+          Alert.info("已取消合并");
+        },
+      });
+      return;
+    }
+  }
+
+  typeFormSaving.value = true;
+  try {
+    if (typeFormDialog.value.mode === "create") {
+      await doApi.post("api/entry/flow/type/add", {
+        name,
+        flowType: typeFormDialog.value.flowType || null,
+      });
+      Alert.success("类型已新增");
+    } else {
+      await doApi.post("api/entry/flow/type/update", {
+        id: typeFormDialog.value.id,
+        name,
+        flowType: typeFormDialog.value.flowType || null,
+      });
+      Alert.success("类型已更新");
+    }
+    typeFormDialog.value.visible = false;
+    await loadTypes();
+  } catch (err) {
+    console.error("保存类型失败:", err);
+    Alert.error("保存失败，请检查名称是否重复");
+  } finally {
+    typeFormSaving.value = false;
+  }
+};
+
+const openRulesDialog = (row: UserTypeRow) => {
+  rulesDialog.value = {
+    visible: true,
+    typeId: row.id,
+    name: row.name,
+    text: row.textPatterns.join("\n"),
+    csv: row.csvSources.join("\n"),
+  };
+};
+
+const parseRuleLines = (value: string): string[] =>
+  Array.from(
+    new Set(
+      value
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean),
+    ),
+  );
+
+const saveRules = async () => {
+  rulesSaving.value = true;
+  try {
+    await doApi.post("api/entry/flow/type/rule/save", {
+      typeId: rulesDialog.value.typeId,
+      text: parseRuleLines(rulesDialog.value.text),
+      csv: parseRuleLines(rulesDialog.value.csv),
+    });
+    rulesDialog.value.visible = false;
+    Alert.success("关联规则已保存");
+    await loadTypes();
+  } catch (err) {
+    console.error("保存关联规则失败:", err);
+    Alert.error("保存失败，请检查规则是否已被其他类型使用");
+  } finally {
+    rulesSaving.value = false;
+  }
+};
+
+const openDeleteDialog = (row: UserTypeRow) => {
+  if (row.isSystem) {
+    Alert.warning("系统预置类型不允许删除");
+    return;
+  }
+  deleteDialog.value = {
+    visible: true,
+    id: row.id,
+    name: row.name,
+    flowCount: row.flowCount,
+    reassignToTypeId: null,
+  };
+};
+
+const confirmDelete = async () => {
+  if (
+    deleteDialog.value.flowCount > 0 &&
+    !deleteDialog.value.reassignToTypeId
+  ) {
+    Alert.error("请选择流水迁移目标类型");
+    return;
+  }
+
+  deleteSaving.value = true;
+  try {
+    await doApi.post("api/entry/flow/type/delete", {
+      id: deleteDialog.value.id,
+      reassignToTypeId: deleteDialog.value.reassignToTypeId,
+    });
+    deleteDialog.value.visible = false;
+    Alert.success("类型已删除");
+    await loadTypes();
+  } catch (err) {
+    console.error("删除类型失败:", err);
+    Alert.error("删除失败，请稍后重试");
+  } finally {
+    deleteSaving.value = false;
+  }
+};
 
 const hisFlowTypeConvert = () => {
   Confirm.open({
     title: "历史数据重算",
     content:
-      "将按当前类型映射重新计算所有历史流水：先匹配流水名称/备注。" +
+      "将按当前类型规则重新计算所有历史流水：先匹配名称/备注。" +
       (typeAiSetting.value.enabled
-        ? "未命中且有文本的支出流水会逐条调用 AI 识别；AI 没有有效结果时，再按原始交易分类精确匹配。"
+        ? "未命中的支出流水会调用 AI 识别；AI 没有有效结果时，再按原始交易分类精确匹配。"
         : "未命中再按原始交易分类精确匹配。") +
-      "确定继续？",
+      "仍未命中的原始分类会自动补入类型表。确定继续？",
     confirmText: "开始重算",
     cancelText: "取消",
     confirm: () => {
@@ -660,7 +843,7 @@ const hisFlowTypeConvert = () => {
               `重算完成：检查 ${res?.scanned ?? 0} 条，没有需要更新的流水`,
             );
           }
-          doQuery();
+          loadTypes();
         })
         .catch((err) => {
           Alert.error("历史数据重算失败");
@@ -673,14 +856,10 @@ const hisFlowTypeConvert = () => {
   });
 };
 
-const showConfig = () => {
-  showSetConvertDialog.value = true;
-};
-
-const clearFilters = () => {
-  typeQueryRef.value.type = "";
-  typeQueryRef.value.value = "";
-};
+onMounted(() => {
+  loadTypes();
+  ensureTypeAiSetting();
+});
 </script>
 
 <style scoped></style>

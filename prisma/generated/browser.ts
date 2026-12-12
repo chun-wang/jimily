@@ -28,6 +28,21 @@ export type User = Prisma.UserModel
  */
 export type UserTypeAISetting = Prisma.UserTypeAISettingModel
 /**
+ * Model UserType
+ * 用户类型主表（独立表，应用初始化时创建）
+ */
+export type UserType = Prisma.UserTypeModel
+/**
+ * Model UserTypeCsvMapping
+ * 用户类型 CSV 原始分类映射（一个原始分类只能映射到一个类型）
+ */
+export type UserTypeCsvMapping = Prisma.UserTypeCsvMappingModel
+/**
+ * Model UserTypeTextRule
+ * 用户类型字符串匹配规则（流水名称/备注包含该文本）
+ */
+export type UserTypeTextRule = Prisma.UserTypeTextRuleModel
+/**
  * Model Flow
  * 流水/交易记录表
  */

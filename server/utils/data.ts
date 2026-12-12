@@ -1,8 +1,8 @@
-import prisma from "~~/server/lib/prisma";
-
-/** @param userId 指定用户 ID 时仅初始化该用户的配置；不传时沿用旧逻辑（全局 count，无数据则创建 userId=0） */
-export const initTypeRelation = async (userId?: number) => {
-  const typeRelations = {
+/**
+ * 旧类型映射的默认数据。
+ * 新类型表首次初始化时也复用这份数据，保证升级后的默认匹配行为不变。
+ */
+export const DEFAULT_TYPE_RELATIONS: Record<string, string> = {
       食品酒饮: "餐饮美食",
       餐饮美食: "餐饮美食",
       家居家装: "日用百货",
@@ -45,28 +45,4 @@ export const initTypeRelation = async (userId?: number) => {
       "亲属卡交易-退款": "退款",
       "美团平台商户-退款": "退款",
       退款: "退款",
-    };
-
-  const dataList: any[] = [];
-  const targetUserId = userId ?? 0;
-
-  if (userId !== undefined) {
-    const count = await prisma.typeRelation.count({ where: { userId } });
-    if (count >= 1) return;
-  } else {
-    const types = await prisma.typeRelation.count();
-    if (types >= 1) return;
-    console.log("~初始化类型转换数据~");
-  }
-
-  for (const [s, t] of Object.entries(typeRelations)) {
-    dataList.push({
-      userId: targetUserId,
-      source: s,
-      target: t,
-    });
-  }
-  await prisma.typeRelation.createMany({
-    data: dataList,
-  });
 };

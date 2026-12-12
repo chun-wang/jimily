@@ -1,16 +1,21 @@
 import crypto from "crypto";
 import type { Prisma } from "~~/prisma/generated/client";
 import prisma from "~~/server/lib/prisma";
+import { recognizeFlowTypesWithAI } from "~~/server/lib/ai/type-recognize";
 import {
-  normalizeTypeAICategory,
-  recognizeFlowTypesWithAI,
-} from "~~/server/lib/ai/type-recognize";
-import {
+  buildUserTypeRelationsForFlow,
+  ensureUserTypesByName,
   getUserTypeAISetting,
+  getUserTypeRules,
   normalizeFlowTypeLabel,
+  normalizeUserTypeName,
   recalcFundAccountFromFlows,
   resolveImportFlowAccountId,
 } from "~~/server/utils/db";
+import {
+  resolveIndustryTypeByText,
+  resolveIndustryTypeExact,
+} from "~~/server/utils/type-resolve";
 
 /** 根据时间+金额+账户+名称生成唯一流水编号（无第三方订单号时用于去重） */
 function genFlowNoByContent(
@@ -85,75 +90,136 @@ function parseMoney(value: unknown): number | null {
 }
 
 /**
- * 判断导入流水是否需要 AI 兜底识别分类：
- * - 仅处理支出流水，收入/不计收支保持原分类；
- * - 类型映射未命中的流水即使带着平台原始分类，也交给 AI 判断；
- * - 没有映射标记时只处理空分类和“其他”；
- * - 已经是标准消费类型的流水不再重复调用模型。
+ * 服务端统一解析导入分类：
+ * 1. 名称/备注字符串规则；
+ * 2. 支出流水未命中时调用 AI；
+ * 3. CSV/第三方原始分类精确映射；
+ * 4. 仍未命中则保留原分类，并自动补入类型表。
  */
-function shouldRecognizeFlowType(
-  flow: Record<string, unknown>,
-  normalizedFlowType?: string | null,
-): boolean {
-  const flowType = cleanText(normalizedFlowType) || cleanText(flow.flowType);
-  if (flowType === "收入" || flowType === "不计收支") return false;
-
-  const industryType =
-    cleanText(flow.industryType) || cleanText(flow.type);
-  if (normalizeTypeAICategory(industryType)) return false;
-
-  const matchedBy = cleanText(flow.typeMatchedBy);
-  if (matchedBy === "none") return true;
-  if (matchedBy !== "") return false;
-
-  return industryType === "" || industryType === "其他";
-}
-
-/**
- * 对即将写入的流水补一次 AI 类别识别。
- * AI 未配置、调用失败或返回非法类型时保持原分类，不阻塞导入。
- */
-async function enrichIndustryTypesWithAI(
+async function resolveImportIndustryTypes(
   userId: number,
-  rows: Array<{ flow: Record<string, unknown>; flowType?: string | null }>,
+  rows: Array<{
+    flow: Record<string, unknown>;
+    flowType?: string | null;
+  }>,
 ): Promise<number> {
+  const rules = await getUserTypeRules(userId);
+  const relationCache = new Map<
+    string,
+    {
+      text: ReturnType<typeof buildUserTypeRelationsForFlow>;
+      csv: ReturnType<typeof buildUserTypeRelationsForFlow>;
+    }
+  >();
+  const getRelations = (flowType?: string | null) => {
+    const key =
+      flowType === "收入" || flowType === "支出" ? flowType : "all";
+    const cached = relationCache.get(key);
+    if (cached) return cached;
+    const scoped = {
+      text: buildUserTypeRelationsForFlow(rules, "text", flowType),
+      csv: buildUserTypeRelationsForFlow(rules, "csv", flowType),
+    };
+    relationCache.set(key, scoped);
+    return scoped;
+  };
   const setting = await getUserTypeAISetting(userId);
-  if (!setting?.enabled) return 0;
+  const namesToEnsure = new Set<string>();
+  const pending: Array<{ row: (typeof rows)[number]; raw: string }> = [];
 
-  const candidates = rows.filter(({ flow, flowType }) =>
-    shouldRecognizeFlowType(flow, flowType),
-  );
-  if (candidates.length === 0) return 0;
+  for (const row of rows) {
+    const raw = normalizeUserTypeName(
+      cleanText(row.flow.industryType) || cleanText(row.flow.type),
+    );
+    const textResolved = resolveIndustryTypeByText(
+      {
+        name: cleanText(row.flow.name),
+        description: cleanText(row.flow.description),
+      },
+      getRelations(row.flowType).text,
+    );
 
-  const results = await recognizeFlowTypesWithAI(
-    candidates.map(({ flow, flowType }) => ({
-      name: cleanText(flow.name),
-      description: cleanText(flow.description),
-      channelHint: cleanText(flow.channelHint),
-      industryType:
-        cleanText(flow.industryType) || cleanText(flow.type),
-      flowType: cleanText(flowType) || cleanText(flow.flowType),
-      money: parseMoney(flow.money) ?? undefined,
-      day:
-        flow.day instanceof Date
-          ? flow.day.toISOString().slice(0, 10)
-          : cleanText(flow.day),
-    })),
-    setting.prompt,
-  );
-
-  let applied = 0;
-  for (const [index, category] of results) {
-    const target = candidates[index];
-    if (!target) continue;
-    target.flow.industryType = category;
-    applied++;
+    if (
+      textResolved.matchedBy !== "none" &&
+      textResolved.industryType.trim() !== ""
+    ) {
+      row.flow.industryType = textResolved.industryType;
+      namesToEnsure.add(textResolved.industryType);
+      continue;
+    }
+    pending.push({ row, raw });
   }
 
-  if (applied > 0) {
-    console.log(`AI 类别识别：为 ${applied} 条导入流水补充分类`);
+  const aiCandidates = pending.filter(
+    ({ row, raw }) =>
+      setting?.enabled &&
+      row.flowType === "支出" &&
+      (cleanText(row.flow.name) ||
+        cleanText(row.flow.description) ||
+        raw),
+  );
+
+  const aiResultsByFlow = new Map<Record<string, unknown>, string>();
+  if (aiCandidates.length > 0) {
+    const results = await recognizeFlowTypesWithAI(
+      aiCandidates.map(({ row, raw }) => ({
+        name: cleanText(row.flow.name),
+        description: cleanText(row.flow.description),
+        channelHint: cleanText(row.flow.channelHint),
+        industryType: raw,
+        flowType: cleanText(row.flowType) || cleanText(row.flow.flowType),
+        money: parseMoney(row.flow.money) ?? undefined,
+        day:
+          row.flow.day instanceof Date
+            ? row.flow.day.toISOString().slice(0, 10)
+            : cleanText(row.flow.day),
+      })),
+      setting?.prompt,
+      { userId, stage: "导入" },
+    );
+
+    for (const [index, category] of results) {
+      const candidate = aiCandidates[index];
+      if (candidate) aiResultsByFlow.set(candidate.row.flow, category);
+    }
   }
-  return applied;
+
+  let aiApplied = 0;
+  for (const { row, raw } of pending) {
+    const aiIndustryType = aiResultsByFlow.get(row.flow);
+    if (aiIndustryType) {
+      row.flow.industryType = aiIndustryType;
+      namesToEnsure.add(aiIndustryType);
+      aiApplied++;
+      continue;
+    }
+
+    const typeResolved = resolveIndustryTypeExact(
+      raw,
+      getRelations(row.flowType).csv,
+    );
+    if (
+      typeResolved.matchedBy !== "none" &&
+      typeResolved.industryType.trim() !== ""
+    ) {
+      row.flow.industryType = typeResolved.industryType;
+      namesToEnsure.add(typeResolved.industryType);
+      continue;
+    }
+
+    const fallback = raw || "其他";
+    row.flow.industryType = fallback;
+    namesToEnsure.add(fallback);
+  }
+
+  if (namesToEnsure.size > 0) {
+    await ensureUserTypesByName(userId, Array.from(namesToEnsure));
+  }
+
+  if (aiApplied > 0) {
+    console.log(`AI 类别识别：为 ${aiApplied} 条导入流水补充分类`);
+  }
+  return aiApplied;
 }
 
 /**
@@ -321,7 +387,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const aiTypeApplied = await enrichIndustryTypesWithAI(userId, toInsert);
+  const aiTypeApplied = await resolveImportIndustryTypes(userId, toInsert);
 
   const datas = toInsert.map(
     ({ flow, day, money, flowType, accountId, name, flowNo }) => ({

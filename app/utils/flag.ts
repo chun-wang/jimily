@@ -11,7 +11,6 @@ export const showFlowEditInvoiceDialog = ref(false);
 
 export const showFlowTableDialog = ref(false);
 
-export const showSetConvertDialog = ref(false);
 export const showChangePasswordDialog = ref(false);
 
 export const showFlowEditDialog = ref(false);

@@ -1,11 +1,17 @@
-import prisma from "~~/server/lib/prisma";
+import {
+  buildUserTypeRelations,
+  buildUserTypeRelationsForFlow,
+  ensureUserTypesByName,
+  getUserTypeAISetting,
+  getUserTypeRules,
+  normalizeUserTypeName,
+} from "~~/server/utils/db";
 import { recognizeFlowTypesWithAI } from "~~/server/lib/ai/type-recognize";
-import { initTypeRelation } from "~~/server/utils/data";
-import { getUserTypeAISetting } from "~~/server/utils/db";
 import {
   resolveIndustryTypeByText,
   resolveIndustryTypeExact,
 } from "~~/server/utils/type-resolve";
+import prisma from "~~/server/lib/prisma";
 
 const LOG_PREFIX = "[历史重算]";
 const LOG_TEXT_MAX_LENGTH = 100;
@@ -24,10 +30,11 @@ function summarizeText(value: unknown): string {
  * @swagger
  * /api/entry/flow/type/remap:
  *   post:
- *     summary: 按当前类型映射重算历史流水分类
+ *     summary: 按当前类型规则重算历史流水分类
  *     description: |
- *       对每条流水依次按「名称/备注匹配映射 → AI 识别 → industryType 精确匹配」降级；
- *       名称/备注未命中且开启 AI 类别识别时逐条调用模型，AI 未返回有效类型时再用原始分类匹配；仍未命中才保留原分类。只更新当前用户的数据。
+ *       对每条流水依次按「名称/备注匹配 → AI 识别 → CSV 原始分类精确匹配」降级；
+ *       名称/备注未命中且开启 AI 类别识别时逐条调用模型，AI 未返回有效类型时再用原始分类匹配；
+ *       仍未命中的原始分类会自动补入类型表。只更新当前用户的数据。
  *     tags: ["流水分类"]
  *     security:
  *       - Authorization: []
@@ -46,21 +53,29 @@ function summarizeText(value: unknown): string {
 export default defineEventHandler(async (event) => {
   const userId = await getUserId(event);
 
-  let relations = await prisma.typeRelation.findMany({
-    where: { userId },
-    orderBy: { id: "asc" },
-    select: { source: true, target: true },
-  });
-
-  // 与类型映射列表接口保持一致：用户尚未初始化时先写入默认映射
-  if (relations.length === 0) {
-    await initTypeRelation(userId);
-    relations = await prisma.typeRelation.findMany({
-      where: { userId },
-      orderBy: { id: "asc" },
-      select: { source: true, target: true },
-    });
-  }
+  // 首次调用会初始化系统类型、旧映射和流水分类；之后直接读取规则
+  const rules = await getUserTypeRules(userId);
+  const textRelations = buildUserTypeRelations(rules, "text");
+  const csvRelations = buildUserTypeRelations(rules, "csv");
+  const relationCache = new Map<
+    string,
+    {
+      text: ReturnType<typeof buildUserTypeRelationsForFlow>;
+      csv: ReturnType<typeof buildUserTypeRelationsForFlow>;
+    }
+  >();
+  const getRelations = (flowType: string | null) => {
+    const key =
+      flowType === "收入" || flowType === "支出" ? flowType : "all";
+    const cached = relationCache.get(key);
+    if (cached) return cached;
+    const scoped = {
+      text: buildUserTypeRelationsForFlow(rules, "text", flowType),
+      csv: buildUserTypeRelationsForFlow(rules, "csv", flowType),
+    };
+    relationCache.set(key, scoped);
+    return scoped;
+  };
 
   const flows = await prisma.flow.findMany({
     where: { userId },
@@ -82,7 +97,9 @@ export default defineEventHandler(async (event) => {
   console.log(`${LOG_PREFIX} 开始`, {
     userId,
     flowCount: flows.length,
-    relationCount: relations.length,
+    typeCount: rules.length,
+    textRuleCount: textRelations.length,
+    csvRuleCount: csvRelations.length,
     aiEnabled,
   });
 
@@ -95,11 +112,16 @@ export default defineEventHandler(async (event) => {
     matchedBy: string;
     matchedSource: string | null;
   }> = [];
+  const namesToEnsure = new Set<string>();
 
-  // 每条流水按「名称/备注映射 > AI > 原始分类映射 > 原分类」依次降级
-
+  // 每条流水按「名称/备注映射 > AI > CSV 原始分类映射 > 原分类」依次降级
   for (const flow of flows) {
     const oldIndustryType = String(flow.industryType ?? "").trim();
+    const fallbackIndustryType =
+      normalizeUserTypeName(oldIndustryType) &&
+      !["undefined", "null", "NaN"].includes(oldIndustryType)
+        ? normalizeUserTypeName(oldIndustryType)
+        : "其他";
     const logBase = {
       userId,
       flowId: flow.id,
@@ -112,15 +134,18 @@ export default defineEventHandler(async (event) => {
       String(value ?? "").trim(),
     );
 
+    const scopedRelations = getRelations(flow.flowType);
+
     // 1. 名称/备注映射
     const textResolved = resolveIndustryTypeByText(
       {
         name: flow.name,
         description: flow.description,
       },
-      relations,
+      scopedRelations.text,
     );
     if (textResolved.matchedBy !== "none") {
+      namesToEnsure.add(textResolved.industryType);
       if (
         textResolved.industryType === oldIndustryType ||
         textResolved.industryType.trim() === ""
@@ -181,12 +206,14 @@ export default defineEventHandler(async (event) => {
       if (!aiIndustryType) {
         console.log(`${LOG_PREFIX} AI 无有效结果，继续尝试原始分类映射`, logBase);
       } else if (aiIndustryType === oldIndustryType) {
+        namesToEnsure.add(aiIndustryType);
         console.log(`${LOG_PREFIX} AI 结果与原分类相同`, {
           ...logBase,
           aiIndustryType,
         });
         continue;
       } else {
+        namesToEnsure.add(aiIndustryType);
         console.log(`${LOG_PREFIX} AI 识别更新`, {
           ...logBase,
           newIndustryType: aiIndustryType,
@@ -214,16 +241,22 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    // 3. 最后用原始 industryType 精确匹配映射
-    const typeResolved = resolveIndustryTypeExact(oldIndustryType, relations);
+    // 3. 最后用原始 industryType 做 CSV 精确匹配
+    const typeResolved = resolveIndustryTypeExact(
+      oldIndustryType,
+      scopedRelations.csv,
+    );
     if (typeResolved.matchedBy === "none") {
-      console.log(`${LOG_PREFIX} 全部未命中，保留原分类`, {
+      namesToEnsure.add(fallbackIndustryType);
+      console.log(`${LOG_PREFIX} 全部未命中，保留原分类并补入类型表`, {
         ...logBase,
+        fallbackIndustryType,
         reason: "名称/备注、AI、原始分类映射均未命中",
       });
       continue;
     }
 
+    namesToEnsure.add(typeResolved.industryType);
     if (
       typeResolved.industryType === oldIndustryType ||
       typeResolved.industryType.trim() === ""
@@ -261,6 +294,11 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // 未能命中映射的原始分类，以及规则指向但类型表缺失的目标，统一补入类型表
+  if (namesToEnsure.size > 0) {
+    await ensureUserTypesByName(userId, Array.from(namesToEnsure));
+  }
+
   // 分批写入，避免单条事务过大
   const batchSize = 200;
   for (let i = 0; i < updates.length; i += batchSize) {
@@ -282,6 +320,7 @@ export default defineEventHandler(async (event) => {
     userId,
     scanned: flows.length,
     updated: updates.length,
+    ensuredTypeCount: namesToEnsure.size,
   });
 
   return success({
