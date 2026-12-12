@@ -26,6 +26,18 @@ model User {
   @@map("users")
 }
 
+/// 用户 AI 类别识别设置（独立表，应用初始化时创建）
+model UserTypeAISetting {
+  id        Int      @id @default(autoincrement()) /// 主键
+  userId    Int      @unique /// 用户 ID
+  enabled   Boolean  @default(false) /// 是否启用 AI 类别识别
+  prompt    String?  @db.Text /// AI 类别识别提示词；为空时使用系统默认提示词
+  createAt  DateTime @default(now()) /// 创建时间
+  updateAt  DateTime @updatedAt /// 更新时间
+
+  @@map("user_type_ai_settings")
+}
+
 /// 流水/交易记录表
 model Flow {
   id           Int      @id @default(autoincrement()) /// 主键

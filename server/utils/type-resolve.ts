@@ -94,14 +94,19 @@ export function resolveIndustryType(
   input: TypeResolveInput,
   relations: readonly TypeRelationLike[],
 ): TypeResolveResult {
-  const rawIndustryType = String(input.industryType ?? "").trim();
-  const industryType =
-    rawIndustryType === "undefined" ||
-    rawIndustryType === "null" ||
-    rawIndustryType === "NaN"
-      ? ""
-      : rawIndustryType;
+  const textResult = resolveIndustryTypeByText(input, relations);
+  if (textResult.matchedBy !== "none") return textResult;
+  return resolveIndustryTypeExact(input.industryType, relations);
+}
 
+/**
+ * 只做名称/备注的字符串匹配，不匹配原始交易分类。
+ * 历史重算需要在名称/备注未命中后先调用 AI，再回退到原始分类匹配，因此拆开暴露。
+ */
+export function resolveIndustryTypeByText(
+  input: Pick<TypeResolveInput, "name" | "description">,
+  relations: readonly TypeRelationLike[],
+): TypeResolveResult {
   const index = getTypeRelationIndex(relations);
 
   const nameMatch = findTextMatcher(
@@ -128,6 +133,17 @@ export function resolveIndustryType(
     };
   }
 
+  return { industryType: "", matchedBy: "none" };
+}
+
+/** 只用原始交易分类做精确映射匹配；未命中时返回清洗后的原分类。 */
+export function resolveIndustryTypeExact(
+  value: string | null | undefined,
+  relations: readonly TypeRelationLike[],
+): TypeResolveResult {
+  const industryType = normalizeIndustryTypeValue(value);
+  const index = getTypeRelationIndex(relations);
+
   const exact = index.exact.get(normalizeTypeText(industryType));
   if (exact) {
     return {
@@ -138,4 +154,13 @@ export function resolveIndustryType(
   }
 
   return { industryType, matchedBy: "none" };
+}
+
+function normalizeIndustryTypeValue(value: unknown): string {
+  const rawIndustryType = String(value ?? "").trim();
+  return rawIndustryType === "undefined" ||
+    rawIndustryType === "null" ||
+    rawIndustryType === "NaN"
+    ? ""
+    : rawIndustryType;
 }

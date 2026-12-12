@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   User: 'User',
+  UserTypeAISetting: 'UserTypeAISetting',
   Flow: 'Flow',
   FundAccount: 'FundAccount',
   Budget: 'Budget',
@@ -101,6 +102,18 @@ export const UserScalarFieldEnum = {
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+export const UserTypeAISettingScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  enabled: 'enabled',
+  prompt: 'prompt',
+  createAt: 'createAt',
+  updateAt: 'updateAt'
+} as const
+
+export type UserTypeAISettingScalarFieldEnum = (typeof UserTypeAISettingScalarFieldEnum)[keyof typeof UserTypeAISettingScalarFieldEnum]
 
 
 export const FlowScalarFieldEnum = {

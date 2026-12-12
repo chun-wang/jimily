@@ -84,3 +84,45 @@ export async function updateUser(
 export async function deleteUser(id: number): Promise<User> {
   return prisma.user.delete({ where: { id } });
 }
+
+/** 用户 AI 类别识别设置 */
+export interface UserTypeAISetting {
+  enabled: boolean;
+  prompt: string | null;
+}
+
+/** 读取用户 AI 类别识别设置；没有记录时返回默认关闭 */
+export async function getUserTypeAISetting(
+  userId: number,
+): Promise<UserTypeAISetting> {
+  const setting = await prisma.userTypeAISetting.findUnique({
+    where: { userId },
+  });
+  return {
+    enabled: setting?.enabled ?? false,
+    prompt: setting?.prompt ?? null,
+  };
+}
+
+/** 更新用户 AI 类别识别设置；prompt 传 null 表示恢复默认提示词 */
+export async function updateUserTypeAISetting(
+  userId: number,
+  data: UserTypeAISetting,
+): Promise<UserTypeAISetting> {
+  const setting = await prisma.userTypeAISetting.upsert({
+    where: { userId },
+    create: {
+      userId,
+      enabled: data.enabled,
+      prompt: data.prompt,
+    },
+    update: {
+      enabled: data.enabled,
+      prompt: data.prompt,
+    },
+  });
+  return {
+    enabled: setting.enabled,
+    prompt: setting.prompt,
+  };
+}

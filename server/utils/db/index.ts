@@ -1,5 +1,6 @@
 export * from "./types";
 export * from "./user";
+export * from "./user-type-ai-setting";
 export * from "./flow";
 export * from "./budget";
 export * from "./liability";

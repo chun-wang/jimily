@@ -39,6 +39,8 @@ export interface Flow {
   day?: string;
   flowType?: string; // 收入、支出、不计收支
   industryType?: string; // 行业/分类（支出类型或收入类型）
+  /** 导入时类型映射的命中方式；none 表示未命中，可交给 AI 兜底 */
+  typeMatchedBy?: "name" | "description" | "type" | "none";
   /** 导入用：渠道文本，服务端用于匹配资金账户 */
   channelHint?: string;
   money?: number;

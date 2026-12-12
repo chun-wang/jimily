@@ -2336,7 +2336,14 @@
             }
           },
           "400": {
-            "description": "导入失败"
+            "description": "导入失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -2670,6 +2677,64 @@
         }
       }
     },
+    "/api/entry/flow/type/ai-setting": {
+      "get": {
+        "summary": "获取当前用户的 AI 类别识别设置",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "获取成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "更新当前用户的 AI 类别识别设置",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenericJsonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entry/flow/type/getAll": {
       "post": {
         "summary": "获取所有流水类型",
@@ -2729,6 +2794,32 @@
         "responses": {
           "200": {
             "description": "行业类型列表获取成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entry/flow/type/remap": {
+      "post": {
+        "summary": "按当前类型映射重算历史流水分类",
+        "description": "对每条流水依次按「名称/备注匹配映射 → AI 识别 → industryType 精确匹配」降级；\n名称/备注未命中且开启 AI 类别识别时逐条调用模型，AI 未返回有效类型时再用原始分类匹配；仍未命中才保留原分类。只更新当前用户的数据。\n",
+        "tags": [
+          "流水分类"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "重算完成",
             "content": {
               "application/json": {
                 "schema": {

@@ -322,6 +322,8 @@ function submitUpload() {
         const parts = [`导入成功，共导入 ${res.count} 条流水`];
         if (skipped > 0) parts.push(`重复跳过 ${skipped} 条`);
         if (invalidCount > 0) parts.push(`无效忽略 ${invalidCount} 条`);
+        const aiTypeApplied = Number(res?.aiTypeApplied ?? 0);
+        if (aiTypeApplied > 0) parts.push(`AI 识别分类 ${aiTypeApplied} 条`);
         Alert[invalidCount > 0 ? "warning" : "success"](parts.join("，"));
         props.successCallback();
         showFlowExcelImportDialog.value = false;

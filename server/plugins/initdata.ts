@@ -1,5 +1,6 @@
 import prisma from "~~/server/lib/prisma";
 import { ensureDatabaseMigrations } from "~~/server/lib/db-migrations";
+import { ensureUserTypeAISettingTable } from "~~/server/utils/db/user-type-ai-setting";
 import { initTypeRelation } from "../utils/data";
 
 let initTask: Promise<void> | null = null;
@@ -8,6 +9,12 @@ async function runStartupInitialization() {
   const runtimeConfig = useRuntimeConfig();
 
   await ensureDatabaseMigrations();
+  try {
+    await ensureUserTypeAISettingTable();
+  } catch (err) {
+    // 新表只影响 AI 类别识别设置，建表失败时不让整个应用无法启动
+    console.error("Init user_type_ai_settings failed", err);
+  }
 
   const nums = await prisma.systemConfig.count();
   if (nums < 1) {

@@ -9,6 +9,7 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/User.js'
+export type * from './models/UserTypeAISetting.js'
 export type * from './models/Flow.js'
 export type * from './models/FundAccount.js'
 export type * from './models/Budget.js'

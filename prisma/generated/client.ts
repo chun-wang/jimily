@@ -47,6 +47,11 @@ export { Prisma }
  */
 export type User = Prisma.UserModel
 /**
+ * Model UserTypeAISetting
+ * 用户 AI 类别识别设置（独立表，应用初始化时创建）
+ */
+export type UserTypeAISetting = Prisma.UserTypeAISettingModel
+/**
  * Model Flow
  * 流水/交易记录表
  */

@@ -310,16 +310,17 @@ export function templateConvert(
 ): Flow {
   const name = textValue(row, indexMap, "交易对方");
   const description = textValue(row, indexMap, "备注");
-  const industryType = resolveIndustryType({
+  const resolution = resolveIndustryType({
     industryType: textValue(row, indexMap, "交易分类"),
     name,
     description,
-  }).industryType;
+  });
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType,
+    industryType: resolution.industryType,
+    typeMatchedBy: resolution.matchedBy,
     channelHint: firstText(row, indexMap, ["支付/付款方式", "收/付款方式"]),
     money: numberValue(row, indexMap, MONEY_KEYS),
     attribution: textValue(row, indexMap, "流水归属"),
@@ -373,16 +374,17 @@ export function alipayConvert(
     textValue(row, indexMap, "收/付款方式"),
     textValue(row, indexMap, "备注"),
   );
-  const industryType = resolveIndustryType({
+  const resolution = resolveIndustryType({
     industryType: firstText(row, indexMap, CATEGORY_KEYS),
     name,
     description,
-  }).industryType;
+  });
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType,
+    industryType: resolution.industryType,
+    typeMatchedBy: resolution.matchedBy,
     channelHint: "支付宝",
     money: numberValue(row, indexMap, MONEY_KEYS),
     name,
@@ -420,16 +422,17 @@ export function wxpayConvert(
     textValue(row, indexMap, "支付方式"),
     textValue(row, indexMap, "备注"),
   );
-  const industryType = resolveIndustryType({
+  const resolution = resolveIndustryType({
     industryType: firstText(row, indexMap, CATEGORY_KEYS),
     name,
     description,
-  }).industryType;
+  });
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType,
-    industryType,
+    industryType: resolution.industryType,
+    typeMatchedBy: resolution.matchedBy,
     channelHint: "微信",
     money: numberValue(row, indexMap, MONEY_KEYS),
     name,
@@ -459,16 +462,17 @@ export function jdFinanceConvert(
     textValue(row, indexMap, "收/付款方式"),
     textValue(row, indexMap, "备注"),
   );
-  const industryType = resolveIndustryType({
+  const resolution = resolveIndustryType({
     industryType: firstText(row, indexMap, CATEGORY_KEYS),
     name,
     description,
-  }).industryType;
+  });
 
   return {
     day: textValue(row, indexMap, "交易时间"),
     flowType: textValue(row, indexMap, "收/支"),
-    industryType,
+    industryType: resolution.industryType,
+    typeMatchedBy: resolution.matchedBy,
     channelHint: "京东金融",
     money: numberValue(row, indexMap, MONEY_KEYS),
     name,

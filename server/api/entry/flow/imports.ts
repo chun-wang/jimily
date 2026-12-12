@@ -2,6 +2,11 @@ import crypto from "crypto";
 import type { Prisma } from "~~/prisma/generated/client";
 import prisma from "~~/server/lib/prisma";
 import {
+  normalizeTypeAICategory,
+  recognizeFlowTypesWithAI,
+} from "~~/server/lib/ai/type-recognize";
+import {
+  getUserTypeAISetting,
   normalizeFlowTypeLabel,
   recalcFundAccountFromFlows,
   resolveImportFlowAccountId,
@@ -80,6 +85,78 @@ function parseMoney(value: unknown): number | null {
 }
 
 /**
+ * 判断导入流水是否需要 AI 兜底识别分类：
+ * - 仅处理支出流水，收入/不计收支保持原分类；
+ * - 类型映射未命中的流水即使带着平台原始分类，也交给 AI 判断；
+ * - 没有映射标记时只处理空分类和“其他”；
+ * - 已经是标准消费类型的流水不再重复调用模型。
+ */
+function shouldRecognizeFlowType(
+  flow: Record<string, unknown>,
+  normalizedFlowType?: string | null,
+): boolean {
+  const flowType = cleanText(normalizedFlowType) || cleanText(flow.flowType);
+  if (flowType === "收入" || flowType === "不计收支") return false;
+
+  const industryType =
+    cleanText(flow.industryType) || cleanText(flow.type);
+  if (normalizeTypeAICategory(industryType)) return false;
+
+  const matchedBy = cleanText(flow.typeMatchedBy);
+  if (matchedBy === "none") return true;
+  if (matchedBy !== "") return false;
+
+  return industryType === "" || industryType === "其他";
+}
+
+/**
+ * 对即将写入的流水补一次 AI 类别识别。
+ * AI 未配置、调用失败或返回非法类型时保持原分类，不阻塞导入。
+ */
+async function enrichIndustryTypesWithAI(
+  userId: number,
+  rows: Array<{ flow: Record<string, unknown>; flowType?: string | null }>,
+): Promise<number> {
+  const setting = await getUserTypeAISetting(userId);
+  if (!setting?.enabled) return 0;
+
+  const candidates = rows.filter(({ flow, flowType }) =>
+    shouldRecognizeFlowType(flow, flowType),
+  );
+  if (candidates.length === 0) return 0;
+
+  const results = await recognizeFlowTypesWithAI(
+    candidates.map(({ flow, flowType }) => ({
+      name: cleanText(flow.name),
+      description: cleanText(flow.description),
+      channelHint: cleanText(flow.channelHint),
+      industryType:
+        cleanText(flow.industryType) || cleanText(flow.type),
+      flowType: cleanText(flowType) || cleanText(flow.flowType),
+      money: parseMoney(flow.money) ?? undefined,
+      day:
+        flow.day instanceof Date
+          ? flow.day.toISOString().slice(0, 10)
+          : cleanText(flow.day),
+    })),
+    setting.prompt,
+  );
+
+  let applied = 0;
+  for (const [index, category] of results) {
+    const target = candidates[index];
+    if (!target) continue;
+    target.flow.industryType = category;
+    applied++;
+  }
+
+  if (applied > 0) {
+    console.log(`AI 类别识别：为 ${applied} 条导入流水补充分类`);
+  }
+  return applied;
+}
+
+/**
  * @swagger
  * /api/entry/flow/imports:
  *   post:
@@ -101,7 +178,7 @@ function parseMoney(value: unknown): number | null {
  *           application/json:
  *             schema:
  *               Result:
- *                 d: object 含 count(number) 导入条数、skipped(number) 去重跳过条数、invalidCount(number) 无效条数、invalidRows(Array) 无效行明细
+ *                 d: object 含 count(number) 导入条数、skipped(number) 去重跳过条数、invalidCount(number) 无效条数、invalidRows(Array) 无效行明细、aiTypeApplied(number) AI 补充分类条数
  *       400:
  *         description: 导入失败
  *         content:
@@ -244,6 +321,8 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const aiTypeApplied = await enrichIndustryTypesWithAI(userId, toInsert);
+
   const datas = toInsert.map(
     ({ flow, day, money, flowType, accountId, name, flowNo }) => ({
       userId,
@@ -292,5 +371,6 @@ export default defineEventHandler(async (event) => {
     invalidCount: invalidRows.length,
     invalidRows: invalidRows.slice(0, 50),
     total: flows.length,
+    aiTypeApplied,
   });
 });

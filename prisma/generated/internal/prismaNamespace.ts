@@ -385,6 +385,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   User: 'User',
+  UserTypeAISetting: 'UserTypeAISetting',
   Flow: 'Flow',
   FundAccount: 'FundAccount',
   Budget: 'Budget',
@@ -418,7 +419,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "flow" | "fundAccount" | "budget" | "liability" | "liabilityRepayPlan" | "liabilityRepayRecord" | "receivable" | "receivableCollectPlan" | "receivableCollectRecord" | "investmentProduct" | "investmentDetail" | "fixedFlow" | "typeRelation" | "systemAIProvider" | "systemTheme" | "systemConfig" | "userChatSession" | "userChatMessage"
+    modelProps: "user" | "userTypeAISetting" | "flow" | "fundAccount" | "budget" | "liability" | "liabilityRepayPlan" | "liabilityRepayRecord" | "receivable" | "receivableCollectPlan" | "receivableCollectRecord" | "investmentProduct" | "investmentDetail" | "fixedFlow" | "typeRelation" | "systemAIProvider" | "systemTheme" | "systemConfig" | "userChatSession" | "userChatMessage"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -493,6 +494,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.UserCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.UserCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserTypeAISetting: {
+      payload: Prisma.$UserTypeAISettingPayload<ExtArgs>
+      fields: Prisma.UserTypeAISettingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserTypeAISettingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserTypeAISettingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        findFirst: {
+          args: Prisma.UserTypeAISettingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserTypeAISettingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        findMany: {
+          args: Prisma.UserTypeAISettingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>[]
+        }
+        create: {
+          args: Prisma.UserTypeAISettingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        createMany: {
+          args: Prisma.UserTypeAISettingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserTypeAISettingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>[]
+        }
+        delete: {
+          args: Prisma.UserTypeAISettingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        update: {
+          args: Prisma.UserTypeAISettingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        deleteMany: {
+          args: Prisma.UserTypeAISettingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserTypeAISettingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserTypeAISettingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>[]
+        }
+        upsert: {
+          args: Prisma.UserTypeAISettingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserTypeAISettingPayload>
+        }
+        aggregate: {
+          args: Prisma.UserTypeAISettingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserTypeAISetting>
+        }
+        groupBy: {
+          args: Prisma.UserTypeAISettingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeAISettingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserTypeAISettingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserTypeAISettingCountAggregateOutputType> | number
         }
       }
     }
@@ -1882,6 +1957,18 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+export const UserTypeAISettingScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  enabled: 'enabled',
+  prompt: 'prompt',
+  createAt: 'createAt',
+  updateAt: 'updateAt'
+} as const
+
+export type UserTypeAISettingScalarFieldEnum = (typeof UserTypeAISettingScalarFieldEnum)[keyof typeof UserTypeAISettingScalarFieldEnum]
+
+
 export const FlowScalarFieldEnum = {
   id: 'id',
   flowNo: 'flowNo',
@@ -2251,6 +2338,13 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2261,13 +2355,6 @@ export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, '
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -2395,6 +2482,7 @@ export type PrismaClientOptions = ({
 }
 export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
+  userTypeAISetting?: Prisma.UserTypeAISettingOmit
   flow?: Prisma.FlowOmit
   fundAccount?: Prisma.FundAccountOmit
   budget?: Prisma.BudgetOmit

@@ -111,6 +111,36 @@
           </button>
 
           <button
+            @click="openTypeAiDialog"
+            class="px-3 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 flex items-center gap-2 text-sm font-medium whitespace-nowrap"
+          >
+            <svg
+              class="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"
+              ></path>
+            </svg>
+            AI 类别识别
+            <span
+              class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+              :class="
+                typeAiSetting.enabled
+                  ? 'bg-white/25 text-white'
+                  : 'bg-black/20 text-white/90'
+              "
+            >
+              {{ typeAiSetting.enabled ? "已开启" : "已关闭" }}
+            </span>
+          </button>
+
+          <button
             @click="hisFlowTypeConvert()"
             class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors duration-200 flex items-center gap-2 text-sm font-medium whitespace-nowrap"
           >
@@ -338,6 +368,90 @@
         </div>
       </div>
     </div>
+
+    <!-- AI 类别识别设置对话框 -->
+    <div
+      v-if="typeAiDialogVisible"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+    >
+      <div
+        class="bg-surface rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col"
+        @click.stop
+      >
+        <div class="px-6 py-4 border-b border-border">
+          <h3 class="text-lg font-semibold text-foreground">AI 类别识别</h3>
+          <p class="text-sm text-muted mt-1">
+            复用「AI 服务管理」中已启用的服务商，为类型映射未命中的消费流水识别分类。
+          </p>
+        </div>
+
+        <div class="px-6 py-4 space-y-5 overflow-y-auto">
+          <div
+            class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border bg-surface-muted"
+          >
+            <div>
+              <p class="text-sm font-medium text-foreground">
+                导入 / 重算时调用 AI 识别类型
+              </p>
+              <p class="text-xs text-muted mt-1 leading-5">
+                开启后，CSV 导入和「历史数据重算」中类型映射未命中的流水会调用模型识别。默认关闭；关闭时仍按现有类型映射处理。
+              </p>
+            </div>
+            <UiToggleSwitch
+              v-model="typeAiForm.enabled"
+              :disabled="typeAiSaving"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label class="block text-sm font-medium text-foreground">
+                类别识别提示词
+              </label>
+              <button
+                type="button"
+                class="text-xs text-primary-600 hover:text-primary-500 dark:text-primary-400"
+                :disabled="typeAiSaving"
+                @click="typeAiForm.prompt = typeAiDefaultPrompt"
+              >
+                恢复默认提示词
+              </button>
+            </div>
+            <textarea
+              v-model="typeAiForm.prompt"
+              rows="10"
+              :disabled="typeAiSaving"
+              class="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground placeholder-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors text-sm leading-6 resize-y min-h-[220px] disabled:opacity-70"
+              placeholder="请输入类别识别提示词"
+            ></textarea>
+            <p class="text-xs text-muted mt-2 leading-5">
+              模型只允许输出这些消费类型：购物消费、交通出行、服饰美容、休闲娱乐、充值缴费、餐饮美食、生活日用、母婴亲子、转账、文体教育、还款、医疗保健、旅游酒店。
+            </p>
+          </div>
+        </div>
+
+        <div
+          class="px-6 py-4 border-t border-border flex justify-end gap-3 shrink-0"
+        >
+          <button
+            type="button"
+            :disabled="typeAiSaving"
+            class="px-4 py-2 bg-secondary-300 hover:bg-secondary-400 text-foreground rounded-lg transition-colors duration-200 font-medium disabled:opacity-60"
+            @click="typeAiDialogVisible = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            :disabled="typeAiSaving"
+            class="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors duration-200 font-medium disabled:opacity-60"
+            @click="saveTypeAiSetting"
+          >
+            {{ typeAiSaving ? "保存中..." : "保存设置" }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -349,6 +463,11 @@ definePageMeta({
 
 import type { Typer } from "~/utils/model";
 import { showSetConvertDialog } from "~/utils/flag";
+import {
+  getTypeAISetting,
+  updateTypeAISetting,
+  type TypeAISetting,
+} from "~/utils/apis";
 
 // 加载蒙版显示控制器
 const searchPanelVisible = ref(false);
@@ -378,6 +497,71 @@ const typeDialog = ref({
   visible: false,
   title: "流水类型批量改名",
 });
+
+// AI 类别识别设置
+const typeAiDialogVisible = ref(false);
+const typeAiSaving = ref(false);
+const typeAiLoaded = ref(false);
+const typeAiSetting = ref<TypeAISetting>({ enabled: false, prompt: "" });
+const typeAiDefaultPrompt = ref("");
+const typeAiForm = ref({ enabled: false, prompt: "" });
+
+const ensureTypeAiSetting = async (): Promise<boolean> => {
+  if (typeAiLoaded.value) return true;
+  try {
+    const res = await getTypeAISetting();
+    typeAiSetting.value = {
+      enabled: Boolean(res?.enabled),
+      prompt: res?.prompt || res?.defaultPrompt || "",
+    };
+    typeAiDefaultPrompt.value = res?.defaultPrompt || res?.prompt || "";
+    typeAiLoaded.value = true;
+    return true;
+  } catch (err) {
+    console.error("加载 AI 类别识别设置失败:", err);
+    return false;
+  }
+};
+
+const openTypeAiDialog = async () => {
+  const loaded = await ensureTypeAiSetting();
+  if (!loaded) {
+    Alert.error("AI 类别识别设置加载失败，请稍后重试");
+    return;
+  }
+  typeAiForm.value = {
+    enabled: typeAiSetting.value.enabled,
+    prompt: typeAiSetting.value.prompt,
+  };
+  typeAiDialogVisible.value = true;
+};
+
+const saveTypeAiSetting = async () => {
+  const prompt = typeAiForm.value.prompt.trim();
+  if (!prompt) {
+    Alert.error("类别识别提示词不能为空");
+    return;
+  }
+
+  typeAiSaving.value = true;
+  try {
+    const res = await updateTypeAISetting({
+      enabled: typeAiForm.value.enabled,
+      prompt,
+    });
+    typeAiSetting.value = {
+      enabled: Boolean(res?.enabled),
+      prompt: res?.prompt || prompt,
+    };
+    typeAiDialogVisible.value = false;
+    Alert.success("AI 类别识别设置已保存");
+  } catch (err) {
+    console.error("保存 AI 类别识别设置失败:", err);
+    Alert.error("保存失败，请稍后重试");
+  } finally {
+    typeAiSaving.value = false;
+  }
+};
 
 const openUpdateDialog = (row: Typer) => {
   editType.value.flowType = row.flowType;
@@ -437,6 +621,7 @@ const doQuery = () => {
 
 onMounted(() => {
   doQuery();
+  ensureTypeAiSetting();
 });
 
 watch(typeQueryRef.value, () => {
@@ -452,7 +637,11 @@ const hisFlowTypeConvert = () => {
   Confirm.open({
     title: "历史数据重算",
     content:
-      "将按当前类型映射重新计算所有历史流水：优先匹配流水名称/备注，未命中再按交易分类精确匹配。确定继续？",
+      "将按当前类型映射重新计算所有历史流水：先匹配流水名称/备注。" +
+      (typeAiSetting.value.enabled
+        ? "未命中且有文本的支出流水会逐条调用 AI 识别；AI 没有有效结果时，再按原始交易分类精确匹配。"
+        : "未命中再按原始交易分类精确匹配。") +
+      "确定继续？",
     confirmText: "开始重算",
     cancelText: "取消",
     confirm: () => {

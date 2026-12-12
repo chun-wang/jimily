@@ -23,3 +23,20 @@ export const getTypeRelation = (): Promise<TypeRelation[]> => {
     
   });
 };
+
+export interface TypeAISetting {
+  enabled: boolean;
+  prompt: string;
+  defaultPrompt?: string;
+}
+
+export const getTypeAISetting = (): Promise<TypeAISetting> => {
+  return doApi.get<TypeAISetting>("api/entry/flow/type/ai-setting");
+};
+
+export const updateTypeAISetting = (data: {
+  enabled: boolean;
+  prompt: string;
+}): Promise<TypeAISetting> => {
+  return doApi.post<TypeAISetting>("api/entry/flow/type/ai-setting", data);
+};
