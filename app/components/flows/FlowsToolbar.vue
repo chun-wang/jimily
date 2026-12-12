@@ -60,7 +60,7 @@
         </div>
 
         <!-- 筛选操作 - 可通过 showFilterReset 控制显示 -->
-        <div v-if="showFilterReset" class="flex gap-2">
+        <div v-if="showFilterReset" class="flex flex-wrap gap-2">
           <button
             @click="$emit('openSearch')"
             class="flex-1 sm:flex-none px-2 py-1 md:px-3 md:py-2 bg-surface-muted hover:bg-surface text-foreground rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 text-sm font-medium border border-border"
@@ -68,6 +68,27 @@
             <FunnelIcon class="w-4 h-4" />
             筛选
           </button>
+          <div
+            class="inline-flex overflow-hidden rounded-lg border border-border"
+            role="group"
+            aria-label="快速日期筛选"
+          >
+            <button
+              v-for="option in quickRangeOptions"
+              :key="option.months"
+              type="button"
+              class="px-2 py-1 md:px-3 md:py-2 text-sm font-medium whitespace-nowrap transition-colors duration-200 border-r border-border last:border-r-0"
+              :class="
+                quickRangeMonths === option.months
+                  ? 'bg-primary-600 text-white'
+                  : 'bg-surface hover:bg-surface-muted text-foreground'
+              "
+              :aria-pressed="quickRangeMonths === option.months"
+              @click="$emit('quickRange', option.months)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
           <button
             @click="$emit('resetQuery')"
             class="flex-1 sm:flex-none px-2 py-1 md:px-3 md:py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 text-sm font-medium"
@@ -97,11 +118,19 @@ interface Props {
   selectedCount: number;
   /** 是否显示筛选、重置按钮，默认 true */
   showFilterReset?: boolean;
+  /** 当前生效的快捷日期范围（月数），0 表示未使用快捷筛选 */
+  quickRangeMonths?: number;
 }
 
 withDefaults(defineProps<Props>(), {
   showFilterReset: true,
+  quickRangeMonths: 0,
 });
+
+const quickRangeOptions = [
+  { months: 1, label: "近一个月" },
+  { months: 3, label: "近三个月" },
+];
 
 defineEmits<{
   openImportExport: [];
@@ -111,6 +140,7 @@ defineEmits<{
   deleteSelected: [];
   batchChangeType: [];
   openSearch: [];
+  quickRange: [months: number];
   resetQuery: [];
 }>();
 </script>

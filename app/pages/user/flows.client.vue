@@ -12,7 +12,9 @@
       @create-new="openCreateDialog"
       @delete-selected="deleteItems"
       @batch-change-type="toChangeTypeBatch"
+      :quick-range-months="quickRangeMonths"
       @open-search="searchDrawer = true"
+      @quick-range="applyQuickRange"
       @reset-query="resetQuery"
     />
 
@@ -338,6 +340,8 @@ const {
   closeCsvTableDialog,
 } = useCsvFlowImport({ onImportSuccess: () => doQuery() });
 
+const quickRangeMonths = ref(0);
+
 const flowQuery = ref<any>({
   pageNum: 1,
   pageSize: 20,
@@ -351,6 +355,27 @@ const flowQuery = ref<any>({
   minMoney: undefined,
   maxMoney: undefined,
 });
+
+/** 按本地日期回退月份；目标月份没有该日时取当月最后一天 */
+const shiftMonths = (base: Date, months: number): Date => {
+  const targetMonth = base.getMonth() - months;
+  const lastDay = new Date(base.getFullYear(), targetMonth + 1, 0).getDate();
+  return new Date(
+    base.getFullYear(),
+    targetMonth,
+    Math.min(base.getDate(), lastDay),
+  );
+};
+
+const applyQuickRange = (months: number) => {
+  const end = new Date();
+  const start = shiftMonths(end, months);
+  flowQuery.value.startDay = formatDay(start);
+  flowQuery.value.endDay = formatDay(end);
+  flowQuery.value.pageNum = 1;
+  quickRangeMonths.value = months;
+  doQuery();
+};
 
 const batchChange = ref<any>({
   flowType: "",
@@ -489,12 +514,29 @@ const changePage = (page: number | string) => {
 };
 
 const handleSearchApply = (query: any) => {
-  Object.assign(flowQuery.value, query);
-  flowQuery.value.pageNum = 1;
+  // 以空筛选为基底再应用抽屉条件，确保抽屉内“重置后应用”能清掉旧条件
+  flowQuery.value = {
+    ...flowQuery.value,
+    pageNum: 1,
+    startDay: "",
+    endDay: "",
+    attribution: "",
+    name: "",
+    description: "",
+    flowType: "",
+    industryType: "",
+    minMoney: undefined,
+    maxMoney: undefined,
+    accountId: undefined,
+    accountUnassigned: false,
+    ...query,
+  };
+  quickRangeMonths.value = 0;
   doQuery();
 };
 
 const resetQuery = () => {
+  quickRangeMonths.value = 0;
   flowQuery.value = {
     pageNum: 1,
     pageSize: 20,
