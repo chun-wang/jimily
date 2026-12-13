@@ -50,6 +50,26 @@
                 clearable
                 position="right"
               />
+              <select
+                :value="expenseMonth"
+                aria-label="快速选择支出月份"
+                class="text-sm md:text-base w-32 md:w-36 px-3 py-2 border border-border rounded-md shadow-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                @change="
+                  applyMonthFilter(
+                    ($event.target as HTMLSelectElement).value,
+                    'expense',
+                  )
+                "
+              >
+                <option value="">按月筛选</option>
+                <option
+                  v-for="month in monthOptions"
+                  :key="month.value"
+                  :value="month.value"
+                >
+                  {{ month.label }}
+                </option>
+              </select>
             </div>
             <!-- 图表类型切换 -->
             <div class="flex bg-surface-muted rounded-lg p-1 border border-border">
@@ -206,6 +226,26 @@
               clearable
               position="right"
             />
+            <select
+              :value="incomeMonth"
+              aria-label="快速选择收入月份"
+              class="text-sm md:text-base w-32 md:w-36 px-3 py-2 border border-border rounded-md shadow-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              @change="
+                applyMonthFilter(
+                  ($event.target as HTMLSelectElement).value,
+                  'income',
+                )
+              "
+            >
+              <option value="">按月筛选</option>
+              <option
+                v-for="month in monthOptions"
+                :key="month.value"
+                :value="month.value"
+              >
+                {{ month.label }}
+              </option>
+            </select>
           </div>
           <!-- 图表类型切换 -->
           <div class="flex bg-surface-muted rounded-lg p-1 border border-border">
@@ -341,7 +381,15 @@ definePageMeta({
   middleware: ["auth"],
 });
 
-import { ref, onMounted, onUnmounted, onBeforeUnmount, nextTick } from "vue";
+import {
+  computed,
+  ref,
+  onMounted,
+  onUnmounted,
+  onBeforeUnmount,
+  nextTick,
+} from "vue";
+import { formatDay } from "~/utils/common";
 import DailyLineChart from "~/components/charts/DailyLineChart.vue";
 import MonthBar from "~/components/charts/MonthBar.vue";
 
@@ -358,6 +406,58 @@ const expenseStartDay = ref<string | null>(null);
 const expenseEndDay = ref<string | null>(null);
 const incomeStartDay = ref<string | null>(null);
 const incomeEndDay = ref<string | null>(null);
+
+interface MonthOption {
+  value: string;
+  label: string;
+  startDay: string;
+  endDay: string;
+}
+
+// 当前年份内，从本月开始倒序排列
+const monthOptions = computed<MonthOption[]>(() => {
+  const now = new Date();
+  const year = now.getFullYear();
+  return Array.from({ length: now.getMonth() + 1 }, (_, index) => {
+    const month = now.getMonth() + 1 - index;
+    return {
+      value: `${year}-${String(month).padStart(2, "0")}`,
+      label: `${month}月`,
+      startDay: formatDay(new Date(year, month - 1, 1)),
+      endDay: formatDay(new Date(year, month, 0)),
+    };
+  });
+});
+
+const expenseMonth = computed(() => {
+  if (!expenseStartDay.value || !expenseEndDay.value) return "";
+  return (
+    monthOptions.value.find(
+      (month) =>
+        month.startDay === expenseStartDay.value &&
+        month.endDay === expenseEndDay.value,
+    )?.value ?? ""
+  );
+});
+
+const incomeMonth = computed(() => {
+  if (!incomeStartDay.value || !incomeEndDay.value) return "";
+  return (
+    monthOptions.value.find(
+      (month) =>
+        month.startDay === incomeStartDay.value &&
+        month.endDay === incomeEndDay.value,
+    )?.value ?? ""
+  );
+});
+
+const applyMonthFilter = (value: string, target: "expense" | "income") => {
+  const option = monthOptions.value.find((month) => month.value === value);
+  const startDay = target === "expense" ? expenseStartDay : incomeStartDay;
+  const endDay = target === "expense" ? expenseEndDay : incomeEndDay;
+  startDay.value = option?.startDay ?? null;
+  endDay.value = option?.endDay ?? null;
+};
 
 // 窗口大小变化监听
 const handleResize = () => {
