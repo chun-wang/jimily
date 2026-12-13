@@ -70,6 +70,13 @@
                   {{ month.label }}
                 </option>
               </select>
+              <label
+                v-if="expenseChartType === 'bar' && expenseMonth"
+                class="flex items-center gap-2 text-sm text-foreground/70 whitespace-nowrap"
+              >
+                <UiToggleSwitch v-model="expenseCompare" />
+                <span>和上月对比</span>
+              </label>
             </div>
             <!-- 图表类型切换 -->
             <div class="flex bg-surface-muted rounded-lg p-1 border border-border">
@@ -179,6 +186,8 @@
               queryField="industryType"
               :startDay="expenseStartDay || undefined"
               :endDay="expenseEndDay || undefined"
+              :compare-start-day="expenseComparisonRange?.startDay"
+              :compare-end-day="expenseComparisonRange?.endDay"
             />
           </div>
           <div class="w-full">
@@ -384,6 +393,7 @@ definePageMeta({
 import {
   computed,
   ref,
+  watch,
   onMounted,
   onUnmounted,
   onBeforeUnmount,
@@ -458,6 +468,31 @@ const applyMonthFilter = (value: string, target: "expense" | "income") => {
   startDay.value = option?.startDay ?? null;
   endDay.value = option?.endDay ?? null;
 };
+
+const expenseCompare = ref(false);
+
+// 仅在支出分析使用柱图且选中完整月份时启用对比
+const expenseComparisonRange = computed(() => {
+  if (
+    !expenseCompare.value ||
+    !expenseMonth.value ||
+    expenseChartType.value !== "bar"
+  ) {
+    return null;
+  }
+  const [year, month] = expenseMonth.value.split("-").map(Number);
+  return {
+    // month 是 1-based，month - 2 即上一个月（0-based）
+    startDay: formatDay(new Date(year, month - 2, 1)),
+    endDay: formatDay(new Date(year, month - 1, 0)),
+  };
+});
+
+watch([expenseMonth, expenseChartType], ([month, chartType]) => {
+  if (!month || chartType !== "bar") {
+    expenseCompare.value = false;
+  }
+});
 
 // 窗口大小变化监听
 const handleResize = () => {
